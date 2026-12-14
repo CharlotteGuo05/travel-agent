@@ -8,6 +8,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
+    env: { APP_ORIGIN: baseURL },
     command: "npm run start -- --hostname 127.0.0.1 --port 3100",
     url: baseURL,
   },

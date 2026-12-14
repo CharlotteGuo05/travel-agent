@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   CalendarDays,
   Users,
@@ -9,12 +9,12 @@ import {
   MapPin,
   Building2,
   BriefcaseBusiness,
-  UserRound,
   PlaneTakeoff,
 } from "lucide-react";
 import { Button, Card, Pill, StatusPill } from "../../components/ui/primitives";
 import { BottomNavigation, DateSelector } from "../../components/ui/navigation";
 import { BottomSheet } from "../../components/ui/sheet";
+import { Account } from "../auth/account";
 import { Skyline } from "./skyline";
 
 const days = [
@@ -155,6 +155,10 @@ function TrackCard({ track }: { track: Sample }) {
   );
 }
 export function Demo() {
+  // Renew an existing session even when the traveler stays on Trip.
+  useEffect(() => {
+    void fetch("/api/me", { cache: "no-store" }).catch(() => {});
+  }, []);
   const [tab, setTab] = useState<"Trip" | "Me">("Trip");
   const [day, setDay] = useState("14");
   const [tracks, setTracks] = useState(() =>
@@ -170,7 +174,7 @@ export function Demo() {
           <PlaneTakeoff className="text-accent" />
           Travel Agent
         </span>
-        <Pill tone="neutral">Design preview</Pill>
+        {tab === "Trip" && <Pill tone="neutral">Design preview</Pill>}
       </header>
       <main className="mx-auto max-w-5xl px-gutter pb-[calc(6rem+env(safe-area-inset-bottom))]">
         {tab === "Trip" ? (
@@ -235,18 +239,7 @@ export function Demo() {
             </section>
           </div>
         ) : (
-          <Card className="mx-auto max-w-sm text-center">
-            <UserRound className="mx-auto" />
-            <h1 className="my-2 text-xl font-bold">Me</h1>
-            <p className="text-sm text-muted">Sample traveler · Preview only</p>
-            <Button
-              className="mt-5"
-              variant="secondary"
-              onClick={() => setTab("Trip")}
-            >
-              Back to Chicago
-            </Button>
-          </Card>
+          <Account />
         )}
       </main>
       <BottomNavigation active={tab} onSelect={setTab} />
