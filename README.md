@@ -28,3 +28,9 @@ Use `npm run format` to apply formatting, `npm test` for unit tests, and `npm ru
 ## Contributing
 
 See [AGENTS.md](AGENTS.md) for terminology, branch conventions and review expectations.
+
+## Database checks
+
+With Docker running, use `bash supabase/tests/run.sh` from the repository root. The script starts an isolated PostgreSQL 17 container, creates stand-ins for Supabase roles, applies migrations in filename order, loads fictional fixtures, runs SQL assertions and removes the container. No Supabase account or environment variables are needed. The web preview still uses in-memory data.
+
+See [database notes](supabase/README.md) for access rules, migration boundaries and expected write behavior.
