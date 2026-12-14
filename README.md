@@ -1,6 +1,6 @@
 # Travel Agent
 
-A mobile-first web app for planning trips with friends. This first PR provides a Next.js App Router shell and a working test pipeline. The home page is a placeholder. No account, database, map key or environment file is required.
+A mobile-first web app for planning trips with friends. The home page is an interactive design preview with fictional data. Try the date selector, add a temporary Trip Track, or switch to Me. Refreshing resets the preview. No account, database, map key or environment file is required.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Edit `src/app/page.tsx` to try hot reload.
+Open [localhost:3000](http://localhost:3000). Edit `src/features/preview/demo.tsx` to try hot reload.
 
 ## Verify a change
 
