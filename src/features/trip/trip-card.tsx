@@ -47,10 +47,12 @@ export function TripCard({
           <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
             <h3 className="text-lg font-bold wrap-anywhere">
               {cityNames(trip)}
-              <span className="text-sm font-normal text-muted">
-                {" "}
-                · {countryNames(trip)}
-              </span>
+              {countryNames(trip) && (
+                <span className="text-sm font-normal text-muted">
+                  {" "}
+                  · {countryNames(trip)}
+                </span>
+              )}
             </h3>
             <Pill tone={label === "Completed" ? "neutral" : "positive"}>
               {label}

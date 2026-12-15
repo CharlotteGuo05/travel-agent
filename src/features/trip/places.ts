@@ -16,7 +16,7 @@ export type RouteSummary = {
 export function cityNames(trip: RouteSummary) {
   return trip.destinations?.length
     ? trip.destinations.map((stop) => stop.city).join(" → ")
-    : trip.city;
+    : trip.city || "Untitled Trip";
 }
 export function countryNames(trip: RouteSummary) {
   return trip.destinations?.length

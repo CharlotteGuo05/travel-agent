@@ -74,7 +74,9 @@ export function MyTrips() {
                           className="block hover:underline"
                           href={`/trips/${t.id}?from=me`}
                         >
-                          {cityNames(t)}, {countryNames(t)}
+                          {[cityNames(t), countryNames(t)]
+                            .filter(Boolean)
+                            .join(", ")}
                           <p className="text-label text-muted">
                             {t.startDate} – {t.endDate}
                           </p>

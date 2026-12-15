@@ -52,8 +52,12 @@ export function validateTrip(input: TripInput) {
   } catch {
     return "Select a destination time zone.";
   }
-  if (input.emoji && !isSingleEmoji(input.emoji))
-    return "Use one emoji for the cover.";
+  if (
+    input.emoji &&
+    !isSingleEmoji(input.emoji) &&
+    !/^[A-Z]$/.test(input.emoji)
+  )
+    return "Use one emoji or one capital letter.";
   return null;
 }
 export function localDay(timeZone: string, now: Date) {

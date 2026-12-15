@@ -19,52 +19,48 @@ test("create from guest, persist, open day one, filter and protect cover", async
   expect((await (await page.request.get("/api/trips")).json()).trips).toEqual(
     [],
   );
-  const dialog = page.getByRole("form", { name: "Trip header" });
-  const country = dialog.getByRole("combobox", { name: "Country / region" });
-  const city = dialog.getByRole("combobox", { name: "City", exact: true });
-  const zone = dialog.getByRole("combobox", { name: "Time zone", exact: true });
-  await expect(country).toHaveCount(0);
-  await expect(zone).toHaveCount(0);
+  const city = page.getByRole("combobox", { name: "City", exact: true });
+  await expect(page.getByRole("button", { name: "Done" })).toHaveCount(0);
   const today = await page.evaluate(() =>
     new Date().toLocaleDateString("sv-SE"),
   );
-  await expect(dialog.getByLabel("Start date")).toHaveValue(today);
-  await expect(dialog.getByLabel("End date")).toHaveValue(today);
+  await expect(page.getByLabel("Start date")).toHaveValue(today);
+  await expect(page.getByLabel("End date")).toHaveValue(today);
+  const cover = page.getByLabel("Cover emoji or capital letter");
+  await cover.fill("b");
+  await expect(page).toHaveURL(/trips\/[a-f0-9-]{36}/);
+  await expect(cover).toHaveValue("B");
+  await page.reload();
+  await expect(cover).toHaveValue("B");
   await city.first().fill("Osaka");
-  await dialog
+  await page
     .getByRole("option", { name: /^Osaka/ })
     .first()
     .click();
-  await dialog.getByRole("button", { name: "Add destination" }).click();
+  await page.getByRole("button", { name: "more", exact: true }).click();
   await city.last().fill("Seoul");
-  await dialog
+  await page
     .getByRole("option", { name: /^Seoul/ })
     .first()
     .click();
-  await dialog.getByRole("button", { name: "Move destination 2 up" }).click();
-  await expect(city.first()).toHaveValue("Seoul");
-  await dialog.getByRole("button", { name: "Move destination 2 up" }).click();
-  await dialog.getByRole("button", { name: "Add destination" }).click();
-  await dialog.getByRole("button", { name: "Remove destination 3" }).click();
-  await dialog.getByLabel("Start date").fill("2090-04-02");
-  await dialog.getByLabel("End date").fill("2090-04-01");
-
-  await dialog.getByRole("button", { name: "Cover emoji" }).click();
-  await dialog.getByRole("button", { name: "🌸" }).click();
-  await expect(dialog.getByLabel("Custom emoji")).toHaveValue("🌸");
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("before");
-  await dialog.getByLabel("End date").fill("2090-04-02");
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.locator("time")).toHaveAttribute("datetime", "2090-04-02");
+  await page.getByLabel("Start date").fill("2090-04-02");
+  await page.getByLabel("End date").fill("2090-04-04");
+  const days = page
+    .getByRole("group", { name: "Trip days" })
+    .getByRole("button");
+  await expect(days).toHaveCount(3);
+  await days.last().click();
+  await expect(days.last()).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("End date").fill("2090-04-03");
+  await expect(days).toHaveCount(2);
+  await cover.fill("🌸");
+  await expect(page.getByText("Saving…")).toHaveCount(0);
+  await page.reload();
+  await expect(days).toHaveCount(2);
+  await expect(page.getByText("1 night", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Osaka → Seoul/ }),
   ).toBeVisible();
-  await expect(page.getByText(/0 nights/)).toBeVisible();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await dialog.getByLabel("End date").fill("2090-04-03");
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText(/1 night/)).toBeVisible();
   await page.getByRole("link", { name: "Back to trips" }).click();
   await expect(page.getByRole("link", { name: /Osaka/ })).toHaveCount(1);
   await page.reload();
@@ -82,6 +78,7 @@ test("create from guest, persist, open day one, filter and protect cover", async
   const client = page.context().request;
   const headers = { Origin: baseURL! };
   const { trips } = await (await client.get("/api/trips")).json();
+  expect(trips).toHaveLength(1);
   expect(trips[0]).toMatchObject({
     emoji: "🌸",
     timeZone: "Asia/Tokyo",

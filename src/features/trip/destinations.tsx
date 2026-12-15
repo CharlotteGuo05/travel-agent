@@ -1,23 +1,19 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Plus, Trash2, ArrowUp } from "lucide-react";
-import { Button } from "../../components/ui/primitives";
+import { useEffect, useId, useState } from "react";
+
 import type { Destination } from "./places";
 
-const field =
-  "block w-full min-w-0 truncate rounded-xl border border-line bg-surface p-3 text-base font-normal disabled:bg-canvas";
-type Stop = { id: number; city?: Destination };
-export const firstStop: Stop = { id: 0 };
-
-function CityDropdown({
+export function CityDropdown({
   city,
+  legacy,
   onChange,
 }: {
   city?: Destination;
-  onChange: (city?: Destination) => void;
+  legacy?: string;
+  onChange: (city: Destination) => void;
 }) {
   const id = useId();
-  const [text, setText] = useState(city?.city ?? "");
+  const [text, setText] = useState(city?.city ?? legacy ?? "");
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<Destination[]>([]);
   const [active, setActive] = useState(0);
@@ -59,6 +55,7 @@ function CityDropdown({
   function choose(value: Destination) {
     setText(value.city);
     onChange(value);
+    document.getElementById(id)?.blur();
     setOpen(false);
   }
   function move(index: number) {
@@ -69,7 +66,9 @@ function CityDropdown({
   }
   return (
     <div className="relative min-w-0">
-      <label htmlFor={id}>City</label>
+      <label className="sr-only" htmlFor={id}>
+        City
+      </label>
       <input
         id={id}
         role="combobox"
@@ -79,11 +78,13 @@ function CityDropdown({
         aria-activedescendant={
           open && options[active] ? id + "-" + active : undefined
         }
-        className={field + " mt-1 pr-8"}
+        className="min-h-9 w-full truncate bg-transparent text-xl font-semibold placeholder:text-muted focus:outline-none focus:border-b focus:border-accent"
         required
         autoComplete="off"
-        placeholder="Search city"
-        value={text}
+        placeholder="City"
+        value={
+          open ? text : city ? city.city + ", " + city.country : (legacy ?? "")
+        }
         onFocus={(e) => {
           e.target.select();
           show();
@@ -94,10 +95,13 @@ function CityDropdown({
             show();
           }
         }}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          setText(city?.city ?? legacy ?? "");
+          setOpen(false);
+        }}
         onChange={(e) => {
           setText(e.target.value);
-          onChange();
+
           show();
         }}
         onKeyDown={(e) => {
@@ -122,12 +126,8 @@ function CityDropdown({
           }
         }}
       />
-      <ChevronDown
-        size={16}
-        className="pointer-events-none absolute right-3 top-10 text-muted"
-      />
       {open && (
-        <div className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-line bg-surface p-1 shadow-card">
+        <div className="absolute z-30 mt-1 text-sm max-h-48 w-full overflow-auto rounded-xl border border-line bg-surface p-1 shadow-card">
           {message && (
             <p role="status" className="p-2 text-muted">
               {message}
@@ -154,80 +154,6 @@ function CityDropdown({
           </ul>
         </div>
       )}
-    </div>
-  );
-}
-
-export function Destinations({
-  stops,
-  onChange,
-}: {
-  stops: Stop[];
-  onChange: (stops: Stop[]) => void;
-}) {
-  const next = useRef(stops.length);
-  return (
-    <div className="grid gap-3">
-      {stops.map((stop, index) => {
-        const update = (value: Stop) =>
-          onChange(stops.map((s) => (s.id === stop.id ? value : s)));
-        return (
-          <fieldset
-            key={stop.id}
-            className="grid min-w-0 gap-3 rounded-2xl border border-line p-3"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-accent">Destination {index + 1}</span>
-              <div className="flex gap-1">
-                {index > 0 && (
-                  <Button
-                    variant="icon"
-                    aria-label={`Move destination ${index + 1} up`}
-                    onClick={() => {
-                      const reordered = [...stops];
-                      reordered.splice(index, 1);
-                      reordered.splice(index - 1, 0, stop);
-                      onChange(reordered);
-                    }}
-                  >
-                    <ArrowUp size={16} />
-                  </Button>
-                )}
-                {stops.length > 1 && (
-                  <Button
-                    variant="icon"
-                    aria-label={`Remove destination ${index + 1}`}
-                    onClick={() =>
-                      onChange(stops.filter((s) => s.id !== stop.id))
-                    }
-                  >
-                    <Trash2 size={16} />
-                  </Button>
-                )}
-              </div>
-            </div>
-            <CityDropdown
-              city={stop.city}
-              onChange={(city) => update({ ...stop, city })}
-            />
-          </fieldset>
-        );
-      })}
-      <Button
-        variant="secondary"
-        onClick={() => onChange([...stops, { id: next.current++ }])}
-      >
-        <Plus size={16} />
-        Add destination
-      </Button>
-      <a
-        className="text-xs font-normal text-muted underline"
-        href="https://www.geonames.org/"
-        target="_blank"
-        rel="noreferrer"
-      >
-        City data © GeoNames · CC BY 4.0
-      </a>
     </div>
   );
 }
