@@ -159,3 +159,28 @@ test("updates the signed-in profile and keeps the UserID hidden on refresh", asy
   ).toBe(403);
   expect(await (await client.get("/api/me")).json()).toEqual(data);
 });
+test("emoji avatar persists and can switch back to initials", async ({
+  page,
+}) => {
+  await page.goto("/me");
+  await page.getByRole("button", { name: "Create UserID" }).click();
+  const edit = page.getByRole("button", { name: "Edit profile" });
+  const save = page.getByRole("button", { name: "Save changes" });
+  await edit.click();
+  const field = page.getByLabel("Custom emoji");
+  await page.getByRole("button", { name: "🐼" }).click();
+  await expect(field).toHaveValue("🐼");
+  await field.fill("😀😀");
+  await expect(save).toBeDisabled();
+  await field.fill("👩🏽‍💻");
+  await save.click();
+  await expect(page.getByRole("img", { name: "👩🏽‍💻 avatar" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("img", { name: "👩🏽‍💻 avatar" })).toBeVisible();
+  await edit.click();
+  await page.getByRole("button", { name: "Initials" }).click();
+  await save.click();
+  await expect(
+    page.getByRole("img", { name: "Initials avatar" }),
+  ).toBeVisible();
+});

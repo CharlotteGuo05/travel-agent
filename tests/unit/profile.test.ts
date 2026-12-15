@@ -22,3 +22,12 @@ test("rejects blank, multiline and overlong names, unlisted avatars and account 
   ])
     expect(parseProfile(data)).toBeNull();
 });
+
+test("accepts one emoji sequence, including flags and skin tones", () => {
+  for (const avatar of ["🐼", "🇨🇳", "👩🏽‍💻", "❤️", "👨‍👩‍👧‍👦", "1️⃣"]) {
+    expect(parseProfile({ displayName: "A", avatar })?.avatar).toBe(avatar);
+  }
+  for (const avatar of ["🏽", "🇨", "🐼🐈", "a❤️", "❤️\n", "1", ""]) {
+    expect(parseProfile({ displayName: "A", avatar })).toBeNull();
+  }
+});

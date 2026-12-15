@@ -56,6 +56,6 @@ See [database notes](supabase/README.md) for access rules, migration boundaries 
 
 ## Me
 
-Go to [Me](http://localhost:3000/me) to edit your display name and choose initials or a travel icon. Changes follow your account across devices. Only the active session can update its own profile. Display names are visible to companions, so keep credentials out of them.
+Go to [Me](http://localhost:3000/me) to edit your display name and choose initials, a travel icon or a single emoji. Changes follow your account across devices. Only the active session can update its own profile. Display names are visible to companions, so keep credentials out of them.
 
-The server stores the icon identifier in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Trip creation and invitations are separate features.
+The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Trip creation and invitations are separate features.

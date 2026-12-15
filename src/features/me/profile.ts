@@ -1,3 +1,4 @@
+import emojiRegex from "emoji-regex";
 export const avatars = [
   "Initials",
   "Plane",
@@ -6,7 +7,24 @@ export const avatars = [
   "Sun",
   "Palm",
 ] as const;
-export type AvatarName = (typeof avatars)[number];
+type Emoji = string & { readonly __emoji: unique symbol };
+type Preset = (typeof avatars)[number];
+export type AvatarName = Preset | Emoji;
+
+export function isPreset(value: unknown): value is Preset {
+  return avatars.some((name) => name === value);
+}
+
+// Match the entire sequence, including flags, variation selectors and ZWJ joins.
+const emojiPattern = new RegExp("^(?:" + emojiRegex().source + ")$");
+export function isSingleEmoji(value: unknown): value is Emoji {
+  return (
+    typeof value === "string" &&
+    value.length <= 64 &&
+    !/^\p{Emoji_Modifier}$/u.test(value) &&
+    emojiPattern.test(value)
+  );
+}
 export type Profile = { displayName: string; avatar: AvatarName };
 export type TripSummary = {
   id: string;
@@ -18,7 +36,7 @@ export type TripSummary = {
 };
 
 export function isAvatar(value: unknown): value is AvatarName {
-  return avatars.some((name) => name === value);
+  return isPreset(value) || isSingleEmoji(value);
 }
 
 export function parseProfile(input: unknown): Profile | null {
