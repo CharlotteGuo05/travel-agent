@@ -1,0 +1,300 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { Client } from "pg";
+import {
+  digest,
+  issueToken,
+  encryptID,
+} from "../../src/lib/server/credentials";
+
+// Isolate editor fixtures from the rate-limited sign-up tests.
+async function fixtureAccounts() {
+  const { DATABASE_URL, USER_ID_KEY } = parseEnv(
+    readFileSync(".env.local", "utf8"),
+  );
+  if (
+    !DATABASE_URL ||
+    !/^postgresql:\/\/postgres:[a-f0-9]{64}@127\.0\.0\.1:54329\/postgres$/.test(
+      DATABASE_URL,
+    ) ||
+    !USER_ID_KEY
+  )
+    throw new Error("Use npm run db:up with a local test database.");
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    const accounts = [];
+    for (let i = 0; i < 2; i++) {
+      const userId = issueToken();
+      const { rows } = await db.query(
+        "insert into travel.users(user_id_hash,user_id_ciphertext) values ($1,$2) returning id",
+        [digest(userId), encryptID(userId, Buffer.from(USER_ID_KEY, "hex"))],
+      );
+      accounts.push({ userId, id: rows[0].id });
+    }
+    return accounts;
+  } finally {
+    await db.end();
+  }
+}
+test.skip(process.env.TEST_AUTH !== "1", "Needs local PostgreSQL");
+test.use({ trace: "off" });
+test("add all types, retry safely, edit and remove a Trip Track", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90000);
+  const client = page.request,
+    headers = { Origin: baseURL! };
+  const [owner, other] = await fixtureAccounts();
+  expect(
+    (
+      await client.post("/api/sessions", {
+        headers,
+        data: { userId: owner.userId },
+      })
+    ).status(),
+  ).toBe(200);
+  const created = await client.post("/api/trips", {
+    headers,
+    multipart: {
+      destinations: JSON.stringify([
+        { cityId: 5419384, countryCode: "US", timeZone: "America/Denver" },
+      ]),
+      startDate: "2027-04-01",
+      endDate: "2027-04-05",
+    },
+  });
+  const { id } = await created.json();
+  const endpoint = "/api/trips/" + id + "/tracks";
+  await page.goto("/trips/" + id + "?date=2027-04-02");
+  const dialog = page.getByRole("dialog");
+  const field = (name: string) => dialog.getByLabel(name, { exact: true });
+  const save = () =>
+    dialog.getByRole("button", { name: "Add to Trip" }).click();
+  const days = (label: string) =>
+    dialog.getByRole("group", { name: label, exact: true });
+  const dateSelected = async (label: string) =>
+    expect(
+      days(label).getByRole("button", { name: "2027-04-02" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  await page.route("**/places", (r) => {
+    const data = r.request().postDataJSON();
+    return r.fulfill({
+      json: data.placeId
+        ? { timeZone: "America/New_York" }
+        : {
+            places: [
+              {
+                id: "test-place",
+                name:
+                  data.input === "Park" ? "Example Park" : "Example Restaurant",
+                area: "Example City",
+              },
+            ],
+          },
+    });
+  });
+  for (const kind of ["Activity", "Restaurant", "Hotel", "Flight"]) {
+    await page.getByRole("button", { name: "Add to Trip" }).click();
+    const click = (name: string) =>
+      dialog.getByRole("button", { name, exact: true }).click();
+    await click(kind);
+    await expect(field("Location")).toBeVisible();
+    if (kind === "Flight") {
+      await dateSelected("Departure date");
+      await click("Continue");
+      await field("Flight number").fill("XX101");
+      await page.route(
+        "**/flights",
+        (r) => r.fulfill({ json: { options: [] } }),
+        { times: 1 },
+      );
+      await click("Find flight");
+      await expect(dialog.getByText("Failed to import")).toBeVisible();
+      await expect(dialog.getByRole("alert")).toContainText("No flight found");
+      await click("Try again");
+      await page.route("**/flights", (r) => r.fulfill({ status: 504 }), {
+        times: 1,
+      });
+      await click("Find flight");
+      await expect(dialog.getByRole("alert")).toContainText("timed out");
+      await click("Try again");
+      await page.route(
+        "**/flights",
+        (r) =>
+          r.fulfill({
+            json: {
+              options: [
+                {
+                  title: "Example Flight",
+                  airline: "Example Air",
+                  flightNumber: "XX101",
+                  departure: "DEN",
+                  arrival: "LAX",
+                  date: "2027-04-02",
+                  endDate: "2027-04-02",
+                  time: "11:00",
+                  endTime: "12:00",
+                  timeZone: "America/Denver",
+                  endTimeZone: "America/Los_Angeles",
+                },
+              ],
+            },
+          }),
+        { times: 1 },
+      );
+      await click("Find flight");
+      await expect(dialog.getByText(/11:00/)).toBeVisible();
+      await click("Booked");
+      await field("Confirmation number").fill("TEST123");
+      await field("Deep link").fill("https://example.org/booking");
+      await dialog.locator("input[type=file]").setInputFiles({
+        name: "test.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 test"),
+      });
+      await expect(dialog.getByText("Remove test.pdf")).toBeVisible();
+      await click("Continue");
+    } else {
+      if (kind === "Activity") {
+        await field("Location").fill("Park");
+        await dialog.getByRole("button", { name: /Example Park/ }).click();
+        await expect(field("Itinerary title")).toHaveValue("Example Park");
+        await field("Activity type").selectOption("Sightseeing");
+        await dateSelected("Date");
+        await field("Itinerary title").fill("Example Activity");
+        await click("Continue");
+        await click("Pending");
+      } else if (kind === "Restaurant") {
+        await field("Location").fill("Example");
+        await dialog
+          .getByRole("button", { name: /Example Restaurant/ })
+          .click();
+        await click("Booked");
+        await dateSelected("Date");
+        await field("Reservation time").fill("19:00");
+        await expect(field("End time")).toHaveCount(0);
+      } else {
+        await field("Location").fill("Example Hotel");
+        await click("Continue");
+        await click("Pending");
+        await dateSelected("Check-in date");
+        await field("Check-in time").fill("15:00");
+        await days("Check-out date")
+          .getByRole("button", { name: "2027-04-04" })
+          .click();
+        await field("Check-out time").fill("11:00");
+      }
+      await expect(
+        dialog.getByRole("combobox", { name: /time zone/i }),
+      ).toHaveCount(0);
+    }
+    if (kind === "Activity") {
+      await page.route(
+        "**" + endpoint,
+        async (route) => {
+          await route.fetch();
+          await route.abort();
+        },
+        { times: 1 },
+      );
+      await save();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      await expect(dialog.getByText("Example Activity")).toBeVisible();
+    }
+    await save();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.getByText("Example " + kind, { exact: true }),
+    ).toHaveCount(1);
+  }
+  const data = await (await client.get(endpoint + "?date=2027-04-02")).json();
+  expect(data.tracks).toHaveLength(4);
+  expect(data.tracks).toContainEqual(
+    expect.objectContaining({
+      activityType: "Sightseeing",
+      placeId: "test-place",
+      location: "Example Park",
+    }),
+  );
+  expect(data.tracks).toContainEqual(
+    expect.objectContaining({
+      kind: "restaurant",
+      timeZone: "America/New_York",
+      time: "19:00",
+      status: "booked",
+    }),
+  );
+  expect(data.tracks).toContainEqual(
+    expect.objectContaining({
+      kind: "hotel",
+      endDate: "2027-04-04",
+      endTime: "11:00",
+    }),
+  );
+  const flight = data.tracks[0];
+  expect(flight.kind).toBe("flight");
+  expect((await request.get(endpoint)).status()).toBe(401);
+  expect(
+    (
+      await request.post("/api/sessions", {
+        headers,
+        data: { userId: other.userId },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (
+      await request.delete(endpoint + "/" + flight.id, {
+        headers,
+        data: { version: flight.version },
+      })
+    ).status(),
+  ).toBe(404);
+  await page.getByRole("button", { name: "View Example Activity" }).click();
+  await expect(
+    dialog.getByText("No private booking details yet."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("DEN 11:00 → LAX 12:00")).toBeVisible();
+  await page.getByRole("button", { name: "View Example Flight" }).click();
+  await expect(dialog.getByText("DEN 11:00 → LAX 12:00")).toBeVisible();
+  await expect(dialog.getByText("TEST123")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Open link" })).toHaveAttribute(
+    "href",
+    "https://example.org/booking",
+  );
+  await expect(dialog.getByTitle("test.pdf")).toBeVisible();
+  await expect(
+    dialog.getByRole("link", { name: "Download test.pdf" }),
+  ).toHaveAttribute("download", "test.pdf");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Edit Example Flight" }).click();
+  await expect(dialog.getByText(/TEST123/)).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Open link" })).toHaveAttribute(
+    "href",
+    "https://example.org/booking",
+  );
+  await expect(dialog.getByText("Download test.pdf")).toBeVisible();
+  expect(JSON.stringify(data)).not.toContain("TEST123");
+  expect((await request.get(endpoint + "/" + flight.id)).status()).toBe(404);
+  await dialog.getByRole("button", { name: "Edit details" }).click();
+  await field("Name").fill("Updated flight");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Updated flight")).toBeVisible();
+  expect(
+    (
+      await client.patch(endpoint + "/" + flight.id, { headers, data: flight })
+    ).status(),
+  ).toBe(409);
+  await page.reload();
+  await page.getByRole("button", { name: "Edit Updated flight" }).click();
+  await dialog.getByRole("button", { name: "Delete Trip Track" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Updated flight")).toHaveCount(0);
+  expect((await (await client.get(endpoint)).json()).tracks).toHaveLength(3);
+});

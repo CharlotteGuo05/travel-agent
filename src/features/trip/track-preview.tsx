@@ -1,0 +1,237 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { ArrowUpRight, Download, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { safeLink, type Booking } from "./booking";
+import type { Track } from "./track";
+
+function Attachment({
+  file,
+  pdf,
+}: {
+  pdf?: string;
+  file: NonNullable<Booking["file"]>;
+}) {
+  return (
+    <div className="grid min-w-0 gap-3">
+      {pdf ? (
+        <iframe
+          title={file.name}
+          src={pdf}
+          className="h-[42dvh] w-full rounded-xl border border-line"
+        />
+      ) : (
+        <div
+          role="img"
+          aria-label={file.name}
+          className="h-[38dvh] rounded-xl bg-canvas bg-contain bg-center bg-no-repeat"
+          style={{ backgroundImage: 'url("' + file.data + '")' }}
+        />
+      )}
+      <div className="flex items-center gap-3 text-sm text-accent">
+        {pdf && (
+          <a
+            href={pdf}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 font-semibold"
+          >
+            Open PDF
+          </a>
+        )}
+        <a
+          href={file.data}
+          download={file.name}
+          className="flex min-w-0 items-center gap-2"
+        >
+          <Download size={16} className="shrink-0" />
+          <span className="truncate">Download {file.name}</span>
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function PrivateDetails({ path }: { path: string }) {
+  const [data, setData] = useState<Booking & { pdf?: string }>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let pdf: string | undefined;
+    const controller = new AbortController();
+    fetch(path, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const booking: Booking = await response.json();
+        if (controller.signal.aborted) return;
+        if (booking.file?.data.startsWith("data:application/pdf;")) {
+          const bytes = Uint8Array.from(
+            atob(booking.file.data.split(",")[1]),
+            (c) => c.charCodeAt(0),
+          );
+          pdf = URL.createObjectURL(
+            new Blob([bytes], { type: "application/pdf" }),
+          );
+        }
+        setData({ ...booking, pdf });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => {
+      controller.abort();
+      if (pdf) URL.revokeObjectURL(pdf);
+    };
+  }, [path, retry]);
+  if (failed)
+    return (
+      <p role="alert">
+        Could not load booking details.{" "}
+        <button
+          className="text-accent underline"
+          onClick={() => {
+            setFailed(false);
+            setRetry(retry + 1);
+          }}
+        >
+          Try again
+        </button>
+      </p>
+    );
+  if (!data)
+    return (
+      <p role="status" className="text-muted">
+        Loading booking details…
+      </p>
+    );
+  if (!data.file && !data.link && !data.confirmation)
+    return (
+      <p className="text-sm text-muted">No private booking details yet.</p>
+    );
+  return (
+    <>
+      {data.confirmation && (
+        <p className="text-sm wrap-anywhere">
+          Confirmation · <strong>{data.confirmation}</strong>
+        </p>
+      )}
+      {data.link && safeLink(data.link) && (
+        <a
+          href={data.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#202324] text-sm font-semibold text-white"
+        >
+          Open link <ArrowUpRight size={17} />
+        </a>
+      )}
+      {data.file && <Attachment pdf={data.pdf} file={data.file} />}
+    </>
+  );
+}
+export function FlightTimes({ track: t }: { track: Track }) {
+  return (
+    <span className="block text-sm tabular-nums wrap-anywhere">
+      {t.departure} {t.time} → {t.arrival} {t.endTime}
+      {t.endDate && t.endDate !== t.date && (
+        <span className="whitespace-nowrap">
+          {" · "}
+          {new Date(t.endDate).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year:
+              t.endDate.slice(0, 4) === t.date.slice(0, 4)
+                ? undefined
+                : "numeric",
+            timeZone: "UTC",
+          })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function TrackPreview({
+  tripId,
+  track: t,
+}: {
+  tripId: string;
+  track: Track;
+}) {
+  const path = "/api/trips/" + tripId + "/tracks/" + t.id;
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger
+        aria-label={"View " + t.title}
+        className="absolute inset-0 cursor-pointer rounded-2xl hover:bg-black/[.025] focus-visible:ring-2 focus-visible:ring-accent"
+      />
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 grid max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-3xl bg-surface p-5 shadow-xl">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="mb-1 text-xs text-muted capitalize">
+                {t.activityType && t.activityType !== "Other"
+                  ? t.activityType
+                  : t.kind}{" "}
+                · {t.status}
+              </p>
+              <Dialog.Title className="text-xl font-semibold wrap-anywhere">
+                {t.title}
+              </Dialog.Title>
+              <Dialog.Description className="mt-1 text-sm text-muted">
+                {t.kind === "flight" && t.endTime ? (
+                  <>
+                    {t.date} · Local times
+                    <FlightTimes track={t} />
+                  </>
+                ) : (
+                  <>
+                    {t.date} · {t.time || "Anytime"}
+                    {t.endDate && t.endDate !== t.date ? " → " + t.endDate : ""}
+                    {t.endTime
+                      ? (t.endDate && t.endDate !== t.date ? " · " : " → ") +
+                        t.endTime
+                      : ""}
+                  </>
+                )}
+              </Dialog.Description>
+            </div>
+            <Dialog.Close
+              aria-label="Close"
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-canvas"
+            >
+              <X size={18} />
+            </Dialog.Close>
+          </div>
+          {t.location && (
+            <a
+              className="text-sm text-accent wrap-anywhere"
+              href={
+                "https://www.google.com/maps/search/?api=1&query=" +
+                encodeURIComponent(t.location) +
+                (t.placeId
+                  ? "&query_place_id=" + encodeURIComponent(t.placeId)
+                  : "")
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t.location} ↗
+            </a>
+          )}
+          <PrivateDetails key={path} path={path} />
+          {t.notes && (
+            <p className="text-sm whitespace-pre-wrap wrap-anywhere">
+              {t.notes}
+            </p>
+          )}
+          {t.bring && (
+            <p className="text-sm whitespace-pre-wrap wrap-anywhere">
+              Bring · {t.bring}
+            </p>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

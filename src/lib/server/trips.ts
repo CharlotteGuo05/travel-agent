@@ -3,6 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveDestinations } from "./places";
 import { discussion } from "./discussion";
 import { photos, galleryPhoto } from "./gallery";
+import { tracks, trackJSON } from "./tracks";
+import { placeZone, suggestPlaces } from "./google-places";
+import { lookup } from "./flight-import";
 import sharp from "sharp";
 import { database } from "./database";
 import { settings, result, withSession } from "./auth";
@@ -126,7 +129,8 @@ export async function tripRequest(
   request: NextRequest,
   id?: string,
   cover = false,
-  mode?: "discussion" | "gallery",
+  mode?: "discussion" | "gallery" | "tracks" | "flight" | "places",
+  trackId?: string,
 ) {
   try {
     if (
@@ -142,6 +146,52 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "places") {
+      const data = await request.json().catch(() => null);
+      const lookupZone =
+        typeof data?.placeId === "string" &&
+        /^[a-zA-Z0-9_-]{1,1024}$/.test(data.placeId);
+      if (
+        !lookupZone &&
+        (typeof data?.input !== "string" ||
+          data.input.trim().length < 2 ||
+          data.input.length > 250)
+      )
+        return result({ error: "Invalid location." }, 422);
+      const access = await database().query(
+        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor'))`,
+        [hash, id],
+      );
+      if (!access.rowCount) return result({ error: "Trip unavailable." }, 403);
+      if (lookupZone) return await placeZone(data.placeId);
+      return await suggestPlaces(data.input.trim(), data.airport === true);
+    }
+    if (id && mode === "flight") {
+      const data = await request.json().catch(() => null);
+      if (
+        !/^[A-Z0-9]{2,3}\d{1,4}[A-Z]?$/.test(data?.number ?? "") ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(data?.date ?? "")
+      )
+        return result({ error: "Check your flight number and date." }, 422);
+      const allowed = await database().query(
+        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and $3::date between t.start_date and t.end_date and (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor'))`,
+        [hash, id, data.date],
+      );
+      if (!allowed.rowCount) return result({ error: "Trip unavailable." }, 403);
+      const options = await lookup(data.date, data.number).catch(
+        (error: unknown) =>
+          error instanceof Error && error.name === "TimeoutError"
+            ? "timeout"
+            : null,
+      );
+      if (options === "timeout")
+        return result({ error: "Flight search timed out." }, 504);
+      return options
+        ? result({ options })
+        : result({ error: "Flight search is unavailable." }, 503);
+    }
+    if (id && mode === "tracks")
+      return await tracks(request, hash, id, trackId);
     if (id && mode === "discussion") return await discussion(request, hash, id);
     if (id && mode === "gallery")
       return await galleryPhoto(
@@ -197,7 +247,8 @@ export async function tripRequest(
    id
      ? `array(select a.id ${photos} order by x.local_date,x.starts_at nulls last,x.created_at,x.id,a.id) as gallery,
  (select count(*)::int from travel.threads h where h.trip_id=t.id and h.resolution is null) as "openCount",
- coalesce((select json_agg(json_build_object('id',x.id,'title',x.title,'date',x.local_date,'kind',x.kind,'status',x.status,'location',x.location,'time',to_char(x.starts_at at time zone x.time_zone,'HH24:MI')) order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks,`
+ (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor')) as "canEditTracks",
+ coalesce((select json_agg(${trackJSON} order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks,`
      : ""
  }
 

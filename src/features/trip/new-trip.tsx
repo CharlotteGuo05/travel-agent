@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
+import { TrackPreview, FlightTimes } from "./track-preview";
+import { TrackEditor } from "./track-editor";
 import { Gallery } from "./gallery";
 import { Comments } from "./comments";
 import {
@@ -27,6 +29,10 @@ const fmt = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Date(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 
 function Days({
+  changed,
+  tripId,
+  zone,
+  editable,
   filter,
   setFilter,
   start,
@@ -39,10 +45,22 @@ function Days({
   end: string;
   selected: string;
   select: (day: string) => void;
+  changed: (day: string, items: TrackSummary[]) => void;
   tracks: TrackSummary[];
+  tripId: string;
+  zone: string;
+  editable: boolean;
   filter: string;
   setFilter: (v: string) => void;
 }) {
+  const editor = {
+    tripId,
+    zone,
+    first: start,
+    last: end,
+    day: selected,
+    changed,
+  };
   const items = tracks.filter(
     (t) => t.date === selected && (filter === "all" || t.status === filter),
   );
@@ -68,7 +86,7 @@ function Days({
   return (
     <>
       <h2 className="mt-5 text-lg font-semibold">Your itinerary</h2>
-      {tracks.length > 0 && (
+      {(editable || tracks.length > 0) && (
         <div className="mt-4 flex items-center gap-2">
           <label className="relative grid size-10 place-items-center rounded-full bg-canvas focus-within:ring-2">
             <SlidersHorizontal size={16} />
@@ -91,6 +109,7 @@ function Days({
               {filter} ×
             </button>
           )}
+          {editable && <TrackEditor {...editor} />}
         </div>
       )}
       <div
@@ -134,14 +153,17 @@ function Days({
             return (
               <li key={t.id} id={t.id} className="flex gap-3">
                 <time className="w-12 pt-4 text-right text-xs text-muted">
-                  {t.time ?? "Anytime"}
+                  {t.time || "Anytime"}
                 </time>
                 <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
                   <span className="absolute top-5 -left-1 size-2 rounded-full bg-muted" />
-                  <div className="rounded-2xl bg-surface p-4 shadow-card">
+                  <div className="relative rounded-2xl bg-surface p-4 shadow-card">
+                    <TrackPreview tripId={tripId} track={t} />
                     <div className="flex items-center gap-2 text-xs text-muted capitalize">
                       <Icon size={15} />
-                      {t.kind}
+                      {t.activityType && t.activityType !== "Other"
+                        ? t.activityType
+                        : t.kind}
                       <span
                         className={
                           "ml-auto rounded-full px-2 py-1 " +
@@ -152,11 +174,15 @@ function Days({
                       >
                         {t.status}
                       </span>
+                      {editable && <TrackEditor {...editor} track={t} />}
                     </div>
                     <p className="mt-3 font-semibold wrap-anywhere">
                       {t.title}
                     </p>
-                    {t.location && (
+                    {t.kind === "flight" && t.endTime && (
+                      <FlightTimes track={t} />
+                    )}
+                    {t.location && t.location !== t.title && (
                       <p className="mt-1 text-xs text-muted wrap-anywhere">
                         {t.location}
                       </p>
@@ -454,6 +480,22 @@ export function TripHeader({
         </details>
       </div>
       <Days
+        changed={(day, tracks) => {
+          const next = { ...current.current, id: initial.id, tracks };
+          current.current = next;
+          setTrip(next);
+          saved(next);
+          setChoice(day);
+          setFilter("all");
+        }}
+        tripId={initial.id}
+        zone={trip.timeZone}
+        editable={
+          !!initial.id &&
+          !pending &&
+          !problem &&
+          (owned || !!trip.canEditTracks)
+        }
         filter={filter}
         setFilter={setFilter}
         start={start}

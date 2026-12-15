@@ -80,3 +80,23 @@ Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Me
 The gallery reads ordinary photos from existing Trip Track attachments, sorted by itinerary order. An attachment with only_me visibility is available only to its uploader while they still have access to the Trip. The server checks membership again for each image. Cover uploads continue to use the local database without extra configuration.
 
 For private Supabase Storage photos, set SUPABASE_URL (HTTPS project origin), SUPABASE_SERVICE_ROLE_KEY and TRIP_PHOTO_BUCKET on the server only. Store bucket-relative paths in object_path. Do not expose the service key to the browser. Trip Track photo uploads are separate work. The gallery accepts JPEG, PNG and WebP up to 10 MB and 25 MP.
+
+## Trip Track editor
+
+Open a saved Trip and choose a day. Owners and editors can use **Add to Trip** above the day pills. Start with a name and date for an untimed activity. Flights require both local times and time zones. Hotels require a later check-out date. Use the card’s ellipsis to edit or delete the plan. Deleting a Trip Track does not cancel a reservation.
+
+The editor retains input on failure. A repeated creation request uses the same ID. A stale edit shows the latest version and preserves your draft. The itinerary options are Flight, Hotel, Restaurant and Activity. Booked offers private details immediately after scheduling. Pending can add these from Review. The Track menu opens the saved link and attachment.
+
+Run npm run db:up for the private bookings migration. One PDF, JPEG, PNG or WebP up to 3 MB, one HTTPS deep link and a confirmation number per account and Track are encrypted with a derived server key. Keep USER_ID_KEY stable. Deleting a Track deletes its private bookings. Only that account can retrieve its details while it retains Trip access.
+
+For live schedule import set AERODATABOX_RAPIDAPI_KEY on the server with an active AeroDataBox subscription on RapidAPI, then restart. Only the flight number and departure date go to the provider. No confirmation, link or file is sent. Without a key or matching schedule, retry or choose Enter manually. Scheduled times are editable and never inferred from an attachment.
+
+### Location search
+
+Run `npm run db:up` to apply the Trip Track place and activity type migration. Enable Places API (New) on a billing-enabled Google Cloud project. Restrict the server key to that API, set `GOOGLE_PLACES_API_KEY` in `.env.local` and restart Next.js. Set quotas before deployment. Autocomplete requests are billable individually. Only editors and owners can search. The app sends typed location queries to Google after a pause. Manual entry and flight import work without the key.
+
+Select a suggestion to fill an editable location name and a Google Place ID. Editing the location clears the ID. The preview opens Google Maps. Existing reservations stay editable. New activities support Sightseeing, Entertainment, Shopping, Transportation and Other.
+
+Trip Track dates use Trip day buttons and a calendar within the Trip range. Extend the Trip in its header before adding a day outside it. Hotel checkout defaults to the next day where available. Select a restaurant or hotel, choose its booking status, then set local times and add directly. Booking details are optional.
+
+Selecting a Google suggestion makes an additional Place Details request for the IANA time zone, which can incur charges. Manually typed locations and unavailable lookups use the Trip zone. Imported flights use each airport’s own zone. No time zone selection is required.
