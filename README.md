@@ -1,6 +1,6 @@
 # Travel Agent
 
-A mobile-first web app for planning trips with friends. The home page is an interactive design preview with fictional data. Try the date selector, add a temporary Trip Track, or switch to Me. Refreshing resets sample Trip Tracks. The Trip preview works without credentials. Me uses real local accounts and a database.
+A mobile-first web app for planning trips with friends. Trip opens an empty list. Sign in through Me with a real local account. Creating and loading Trips will follow separately.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Edit `src/features/preview/demo.tsx` to try hot reload.
+Open [localhost:3000](http://localhost:3000). Edit `src/app/page.tsx` to try hot reload.
 
 ## Test UserID sign-in locally
 
@@ -50,6 +50,6 @@ See [AGENTS.md](AGENTS.md) for terminology, branch conventions and review expect
 
 ## Database checks
 
-With Docker running, use `bash supabase/tests/run.sh` from the repository root. The script starts an isolated PostgreSQL 17 container, creates stand-ins for Supabase roles, applies migrations in filename order, loads fictional fixtures, runs SQL assertions and removes the container. No Supabase account or environment variables are needed. The web preview still uses in-memory data.
+With Docker running, use `bash supabase/tests/run.sh` from the repository root. The script starts an isolated PostgreSQL 17 container, creates stand-ins for Supabase roles, applies migrations in filename order, loads fictional fixtures, runs SQL assertions and removes the container. No Supabase account or environment variables are needed.
 
 See [database notes](supabase/README.md) for access rules, migration boundaries and expected write behavior.

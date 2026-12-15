@@ -11,6 +11,7 @@
 
 - Keep routes in `src/app`, reusable controls in `src/components/ui`, domain code in `src/features` and server-only integrations in `src/lib/server`. Add folders when used.
 - Use strict TypeScript and npm. Keep the lockfile in sync. Test mobile layouts and accessible controls.
+- Keep sample Trips and Trip Tracks in tests only. Show an empty state when there is no real data.
 - This repository is public. Use fictional fixtures. Never commit credentials, real tickets, private documents or personal itineraries.
 
 ## Delivery
