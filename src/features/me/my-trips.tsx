@@ -1,4 +1,5 @@
 "use client";
+import { cityNames, countryNames } from "../trip/places";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Luggage, Users } from "lucide-react";
@@ -73,7 +74,7 @@ export function MyTrips() {
                           className="block hover:underline"
                           href={`/trips/${t.id}?from=me`}
                         >
-                          {t.city}, {t.country}
+                          {cityNames(t)}, {countryNames(t)}
                           <p className="text-label text-muted">
                             {t.startDate} – {t.endDate}
                           </p>

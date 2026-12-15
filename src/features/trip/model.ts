@@ -1,3 +1,4 @@
+import type { Destination } from "../trip/places";
 import { isSingleEmoji } from "../me/profile";
 
 export type TripInput = {
@@ -10,6 +11,7 @@ export type TripInput = {
 };
 export type Trip = TripInput & {
   id: string;
+  destinations?: Destination[];
   owned: boolean;
   hasImage: boolean;
   travelers: string[];

@@ -13,17 +13,45 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await page.getByRole("button", { name: "Create UserID" }).click();
   await page.getByRole("link", { name: "Continue to Create Trip" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("City").fill("Osaka");
-  await dialog.getByLabel("Country").fill("Japan");
+  const country = dialog.getByRole("combobox", { name: "Country / region" });
+  const city = dialog.getByRole("combobox", { name: "City", exact: true });
+  const zone = dialog.getByRole("combobox", { name: "Time zone", exact: true });
+  await country.first().selectOption("JP");
+  await city.first().fill("Osaka");
+  await dialog
+    .getByRole("option", { name: /^Osaka/ })
+    .first()
+    .click();
+  await expect(zone.first()).toHaveValue("Asia/Tokyo");
+  await dialog.getByRole("button", { name: "Add destination" }).click();
+  await country.last().selectOption("KR");
+  await city.last().fill("Seoul");
+  await dialog
+    .getByRole("option", { name: /^Seoul/ })
+    .first()
+    .click();
+  await expect(zone.last()).toHaveValue("Asia/Seoul");
+  await zone.last().selectOption("UTC");
+  await dialog.getByRole("button", { name: "Move destination 2 up" }).click();
+  await expect(zone.first()).toHaveValue("UTC");
+  await dialog.getByRole("button", { name: "Move destination 2 up" }).click();
+  await dialog.getByRole("button", { name: "Add destination" }).click();
+  await dialog.getByRole("button", { name: "Remove destination 3" }).click();
   await dialog.getByLabel("Start date").fill("2090-04-02");
   await dialog.getByLabel("End date").fill("2090-04-01");
-  await dialog.getByLabel("Destination time zone").fill("Asia/Tokyo");
-  await dialog.getByLabel("Cover emoji").fill("🌸");
+
+  await dialog.getByRole("button", { name: "Cover emoji" }).click();
+  await dialog.getByRole("button", { name: "🌸" }).click();
+  await expect(dialog.getByLabel("Custom emoji")).toHaveValue("🌸");
   await dialog.getByRole("button", { name: "Create Trip" }).click();
   await expect(dialog.getByRole("alert")).toContainText("before");
   await dialog.getByLabel("End date").fill("2090-04-02");
   await dialog.getByRole("button", { name: "Create Trip" }).click();
   await expect(page.locator("time")).toHaveAttribute("datetime", "2090-04-02");
+  await expect(
+    page.getByRole("heading", { name: /Osaka → Seoul/ }),
+  ).toBeVisible();
+  await expect(page.getByText("UTC", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Back to trips" }).click();
   await expect(page.getByRole("link", { name: /Osaka/ })).toHaveCount(1);
   await page.reload();
@@ -40,12 +68,26 @@ test("create from guest, persist, open day one, filter and protect cover", async
 
   const client = page.context().request;
   const headers = { Origin: baseURL! };
+  const { trips } = await (await client.get("/api/trips")).json();
+  expect(trips[0]).toMatchObject({
+    emoji: "🌸",
+    timeZone: "Asia/Tokyo",
+    destinations: [
+      {
+        cityId: 1853909,
+        countryCode: "JP",
+        latitude: expect.any(Number),
+        longitude: expect.any(Number),
+      },
+      { cityId: 1835848, countryCode: "KR", timeZone: "UTC" },
+    ],
+  });
   const fields = {
-    city: "Denver",
-    country: "USA",
+    destinations: JSON.stringify([
+      { cityId: 5419384, countryCode: "US", timeZone: "America/Denver" },
+    ]),
     startDate: "2000-01-01",
     endDate: "2000-01-02",
-    timeZone: "America/Denver",
   };
   const image = {
     name: "photo.png",

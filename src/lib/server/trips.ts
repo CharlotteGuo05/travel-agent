@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { resolveDestinations } from "./places";
 import sharp from "sharp";
 import { database } from "./database";
 import { settings, result, withSession } from "./auth";
@@ -16,12 +17,22 @@ async function create(request: NextRequest, hash: Buffer) {
   const form = await request.formData().catch(() => null);
   if (!form) return result({ error: "Expected form data." }, 400);
   const field = (name: string) => String(form.get(name) ?? "").trim();
+  let submitted: unknown;
+  try {
+    submitted = JSON.parse(field("destinations"));
+  } catch {
+    return result({ error: "Select a destination." }, 422);
+  }
+  const destinations = resolveDestinations(submitted);
+  if (!destinations)
+    return result(
+      { error: "Select a country, city and time zone for each stop." },
+      422,
+    );
   const input = {
-    city: field("city"),
-    country: field("country"),
+    ...destinations[0],
     startDate: field("startDate"),
     endDate: field("endDate"),
-    timeZone: field("timeZone"),
     emoji: field("emoji"),
   };
   const error = validateTrip(input);
@@ -58,8 +69,8 @@ async function create(request: NextRequest, hash: Buffer) {
   const {
     rows: [trip],
   } = await database().query(
-    `insert into travel.trips (owner_id,city,country,start_date,end_date,time_zone,cover_emoji,cover_image)
- select s.user_id,$2,$3,$4,$5,$6,$7,$8 from travel.sessions s where ${validSession}
+    `insert into travel.trips (owner_id,city,country,start_date,end_date,time_zone,cover_emoji,cover_image,destinations)
+ select s.user_id,$2,$3,$4,$5,$6,$7,$8,$9::jsonb from travel.sessions s where ${validSession}
  returning id`,
     [
       hash,
@@ -70,6 +81,7 @@ async function create(request: NextRequest, hash: Buffer) {
       input.timeZone,
       input.emoji || null,
       image,
+      JSON.stringify(destinations),
     ],
   );
   return trip ? result(trip, 201) : result({ error: "Signed out." }, 401);
@@ -118,7 +130,7 @@ export async function tripRequest(
     if (!session.rowCount) return result({ error: "Signed out." }, 401);
     if (request.method === "POST") return await create(request, hash);
     const { rows } = await database().query(
-      `select t.id,t.city,t.country,t.start_date::text as "startDate",t.end_date::text as "endDate",
+      `select t.id,t.city,t.country,t.destinations,t.start_date::text as "startDate",t.end_date::text as "endDate",
  t.time_zone as "timeZone",coalesce(t.cover_emoji,'') as emoji,t.cover_image is not null as "hasImage",
  t.owner_id=s.user_id as owned,
  array_prepend(owner.display_name,array(

@@ -1,4 +1,5 @@
 "use client";
+import { cityNames, countryNames } from "../trip/places";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -88,12 +89,27 @@ function TripDay({ trip, date }: { trip: Trip; date?: string }) {
         <Cover trip={trip} />
         <div className="min-w-0 wrap-anywhere">
           <h1 className="text-xl font-bold">
-            {trip.city}, {trip.country}
+            {cityNames(trip)}, {countryNames(trip)}
           </h1>
           <p className="text-sm text-muted">{dateRange(trip)}</p>
           <p className="text-sm text-muted">{trip.travelers.join(", ")}</p>
         </div>
       </Card>
+      {!!trip.destinations?.length && (
+        <ol className="mt-4 grid gap-2">
+          {trip.destinations.map((stop, i) => (
+            <li
+              key={i}
+              className="flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+              <span>
+                {i + 1}. {stop.city}, {stop.country}
+              </span>
+              <span className="text-muted">{stop.timeZone}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       <h2 className="mt-7 text-xl font-bold">Your itinerary</h2>
       <time
         dateTime={selected}

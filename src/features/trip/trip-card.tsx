@@ -1,3 +1,4 @@
+import { cityNames, countryNames } from "../trip/places";
 import Link from "next/link";
 import Image from "next/image";
 import { CalendarDays, Users, MapPin } from "lucide-react";
@@ -45,10 +46,10 @@ export function TripCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
             <h3 className="text-lg font-bold wrap-anywhere">
-              {trip.city}
+              {cityNames(trip)}
               <span className="text-sm font-normal text-muted">
                 {" "}
-                · {trip.country}
+                · {countryNames(trip)}
               </span>
             </h3>
             <Pill tone={label === "Completed" ? "neutral" : "positive"}>

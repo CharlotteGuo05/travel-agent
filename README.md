@@ -62,7 +62,10 @@ The server stores the icon identifier or Unicode emoji in the existing avatar_pa
 
 ## Trip List
 
-Run `npm run db:up` after pulling changes to apply the cover migration to an existing local database. No new keys are needed. Visit [Trips](http://localhost:3000/trips), choose **New Trip**, and check the time zone. It starts with the browser zone, which may differ from your destination.
+Run `npm run db:up` after pulling changes to apply the cover and destination migrations to an existing local database. No new keys are needed. Visit [Trips](http://localhost:3000/trips), choose **New Trip**, and select a country or region before searching for a city. Searches return up to 40 matches. Use the subdivision code and coordinates to distinguish duplicate names. Each city selects its local time zone. Override it in the dropdown if needed.
+
+- Add, remove or reorder destinations. The first stop controls countdowns, date selection and filters. Each stop stores its GeoNames ID, coordinates, country, region and selected time zone. Existing single-city Trips keep their original details.
+- The city directory comes from [GeoNames cities1000](https://download.geonames.org/export/dump/) via cities-1000-structured 1.0.1, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app filters, ranks and reformats the bundled snapshot on the server. Some small places and recent changes may be absent. No external API key is needed.
 
 - Covers accept one emoji or a JPEG, PNG or WebP under 4 MB. The server strips metadata and stores a scaled WebP (up to 800 px and 512 KiB) in PostgreSQL. Only owners and members may fetch it. No original upload is retained.
 - Day counts and filter boundaries use the destination calendar. A one-month filter from January 31 ends on the last day of February. Active Trips always remain visible. Past Trips appear under All trips.
