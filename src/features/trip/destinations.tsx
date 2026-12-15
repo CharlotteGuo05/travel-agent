@@ -6,17 +6,13 @@ import type { Destination } from "./places";
 
 const field =
   "block w-full min-w-0 truncate rounded-xl border border-line bg-surface p-3 text-base font-normal disabled:bg-canvas";
-const zones = ["UTC", ...Intl.supportedValuesOf("timeZone")];
-type Stop = { id: number; code: string; city?: Destination; zone: string };
-export const firstStop: Stop = { id: 0, code: "", zone: "" };
-type Country = { code: string; name: string };
+type Stop = { id: number; city?: Destination };
+export const firstStop: Stop = { id: 0 };
 
 function CityDropdown({
-  code,
   city,
   onChange,
 }: {
-  code: string;
   city?: Destination;
   onChange: (city?: Destination) => void;
 }) {
@@ -28,12 +24,12 @@ function CityDropdown({
   const [message, setMessage] = useState("");
   const query = text;
   useEffect(() => {
-    if (!code || !open) return;
+    if (!open) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          "/api/places?" + new URLSearchParams({ country: code, q: query }),
+          "/api/places?" + new URLSearchParams({ q: query }),
           { signal: controller.signal },
         );
         if (!res.ok) throw new Error();
@@ -53,7 +49,7 @@ function CityDropdown({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [code, query, open]);
+  }, [query, open]);
   function show() {
     setActive(0);
     setMessage("Loading cities…");
@@ -84,7 +80,6 @@ function CityDropdown({
           open && options[active] ? id + "-" + active : undefined
         }
         className={field + " mt-1 pr-8"}
-        disabled={!code}
         required
         autoComplete="off"
         placeholder="Search city"
@@ -151,9 +146,8 @@ function CityDropdown({
               >
                 {item.city}
                 <span className="block text-xs font-normal text-muted">
-                  {item.countryCode}
-                  {item.region && "-" + item.region} · {item.timeZone} ·{" "}
-                  {item.latitude.toFixed(2)}, {item.longitude.toFixed(2)}
+                  {item.country}
+                  {item.region && " · " + item.region}
                 </span>
               </li>
             ))}
@@ -172,35 +166,8 @@ export function Destinations({
   onChange: (stops: Stop[]) => void;
 }) {
   const next = useRef(1);
-  const [countries, setCountries] = useState<Country[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/places", { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error();
-        return res.json();
-      })
-      .then(setCountries)
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [attempt]);
   return (
     <div className="grid gap-3">
-      {failed && (
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setFailed(false);
-            retry(attempt + 1);
-          }}
-        >
-          Retry loading countries
-        </Button>
-      )}
       {stops.map((stop, index) => {
         const update = (value: Stop) =>
           onChange(stops.map((s) => (s.id === stop.id ? value : s)));
@@ -239,70 +206,16 @@ export function Destinations({
                 )}
               </div>
             </div>
-            <label className="min-w-0">
-              Country / region
-              <select
-                className={field + " mt-1"}
-                value={stop.code}
-                required
-                onChange={(e) =>
-                  update({ id: stop.id, code: e.target.value, zone: "" })
-                }
-              >
-                <option value="" disabled>
-                  {countries.length ? "Select country" : "Loading…"}
-                </option>
-                {countries.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
             <CityDropdown
-              key={stop.code}
-              code={stop.code}
               city={stop.city}
-              onChange={(city) =>
-                update({ ...stop, city, zone: city?.timeZone ?? "" })
-              }
+              onChange={(city) => update({ ...stop, city })}
             />
-            <label className="min-w-0">
-              Time zone
-              <select
-                className={field + " mt-1"}
-                required
-                disabled={!stop.city}
-                value={stop.zone}
-                onChange={(e) => update({ ...stop, zone: e.target.value })}
-              >
-                <option disabled value="">
-                  Select city first
-                </option>
-                {stop.city &&
-                  [...new Set([stop.city.timeZone, ...zones])].map((zone) => (
-                    <option key={zone} value={zone}>
-                      {zone}
-                      {zone === stop.city?.timeZone ? " (local)" : ""}
-                    </option>
-                  ))}
-              </select>
-            </label>
           </fieldset>
         );
       })}
       <Button
         variant="secondary"
-        onClick={() =>
-          onChange([
-            ...stops,
-            {
-              ...firstStop,
-              id: next.current++,
-              code: stops.at(-1)?.code ?? "",
-            },
-          ])
-        }
+        onClick={() => onChange([...stops, { id: next.current++ }])}
       >
         <Plus size={16} />
         Add destination

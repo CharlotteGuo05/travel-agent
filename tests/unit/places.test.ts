@@ -12,6 +12,10 @@ test("country scopes, aliases, region, city coordinates and time zone", () => {
     city: "Guangzhou",
     timeZone: "Asia/Shanghai",
   });
+  expect(searchCities("", "Seoul")[0]).toMatchObject({
+    countryCode: "KR",
+    timeZone: "Asia/Seoul",
+  });
   const cities = searchCities("US", "Denver");
   expect(cities[0]).toMatchObject({
     cityId: 5419384,

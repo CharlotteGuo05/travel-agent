@@ -16,24 +16,26 @@ test("create from guest, persist, open day one, filter and protect cover", async
   const country = dialog.getByRole("combobox", { name: "Country / region" });
   const city = dialog.getByRole("combobox", { name: "City", exact: true });
   const zone = dialog.getByRole("combobox", { name: "Time zone", exact: true });
-  await country.first().selectOption("JP");
+  await expect(country).toHaveCount(0);
+  await expect(zone).toHaveCount(0);
+  const today = await page.evaluate(() =>
+    new Date().toLocaleDateString("sv-SE"),
+  );
+  await expect(dialog.getByLabel("Start date")).toHaveValue(today);
+  await expect(dialog.getByLabel("End date")).toHaveValue(today);
   await city.first().fill("Osaka");
   await dialog
     .getByRole("option", { name: /^Osaka/ })
     .first()
     .click();
-  await expect(zone.first()).toHaveValue("Asia/Tokyo");
   await dialog.getByRole("button", { name: "Add destination" }).click();
-  await country.last().selectOption("KR");
   await city.last().fill("Seoul");
   await dialog
     .getByRole("option", { name: /^Seoul/ })
     .first()
     .click();
-  await expect(zone.last()).toHaveValue("Asia/Seoul");
-  await zone.last().selectOption("UTC");
   await dialog.getByRole("button", { name: "Move destination 2 up" }).click();
-  await expect(zone.first()).toHaveValue("UTC");
+  await expect(city.first()).toHaveValue("Seoul");
   await dialog.getByRole("button", { name: "Move destination 2 up" }).click();
   await dialog.getByRole("button", { name: "Add destination" }).click();
   await dialog.getByRole("button", { name: "Remove destination 3" }).click();
@@ -51,7 +53,7 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await expect(
     page.getByRole("heading", { name: /Osaka → Seoul/ }),
   ).toBeVisible();
-  await expect(page.getByText("UTC", { exact: true })).toBeVisible();
+  await expect(page.getByText("Asia/Seoul", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Back to trips" }).click();
   await expect(page.getByRole("link", { name: /Osaka/ })).toHaveCount(1);
   await page.reload();
@@ -79,7 +81,7 @@ test("create from guest, persist, open day one, filter and protect cover", async
         latitude: expect.any(Number),
         longitude: expect.any(Number),
       },
-      { cityId: 1835848, countryCode: "KR", timeZone: "UTC" },
+      { cityId: 1835848, countryCode: "KR", timeZone: "Asia/Seoul" },
     ],
   });
   const fields = {

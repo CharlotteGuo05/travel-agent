@@ -6,7 +6,7 @@ import type { Destination } from "../../features/trip/places";
 function loadPlaces() {
   const regions = new Intl.DisplayNames("en", { type: "region" });
   const countries = new Map<string, string>();
-  const byCountry = new Map<string, string[]>();
+  const index = [];
   const byId = new Map<number, string>();
   const text = readFileSync(
     join(
@@ -21,12 +21,18 @@ function loadPlaces() {
     if (!code || !/^[A-Z]{2}$/.test(code) || !fields[17]) continue;
     if (!countries.has(code)) {
       countries.set(code, regions.of(code) ?? code);
-      byCountry.set(code, []);
     }
-    byCountry.get(code)!.push(line);
+    index.push({
+      code,
+      line,
+      name: fields[1].toLowerCase(),
+      ascii: fields[2].toLowerCase(),
+      aliases: "," + fields[3].toLowerCase() + ",",
+      population: Number(fields[14]),
+    });
     byId.set(Number(fields[0]), line);
   }
-  return { countries, byCountry, byId };
+  return { countries, index, byId };
 }
 let cache: ReturnType<typeof loadPlaces> | undefined;
 const places = () => (cache ??= loadPlaces());
@@ -54,26 +60,25 @@ function unpack(fields: string[]): Destination {
 
 export function searchCities(code: string, query: string) {
   const needle = query.trim().toLowerCase();
-  const rows = places().byCountry.get(code) ?? [];
   const matches = [];
-  for (const row of rows) {
-    const fields = row.split("\t");
-    const name = fields[1].toLowerCase(),
-      ascii = fields[2].toLowerCase();
+  const alias = "," + needle + ",";
+  for (const row of places().index) {
+    if (code && row.code !== code) continue;
+    const { name, ascii } = row;
     const score =
       name === needle || ascii === needle
         ? 3
         : name.startsWith(needle) || ascii.startsWith(needle)
           ? 2
-          : fields[3].toLowerCase().split(",").includes(needle)
+          : needle && row.aliases.includes(alias)
             ? 1
             : 0;
-    if (score) matches.push({ fields, score, population: Number(fields[14]) });
+    if (score) matches.push({ row, score });
   }
   return matches
-    .sort((a, b) => b.score - a.score || b.population - a.population)
+    .sort((a, b) => b.score - a.score || b.row.population - a.row.population)
     .slice(0, 40)
-    .map((m) => unpack(m.fields));
+    .map((m) => unpack(m.row.line.split("\t")));
 }
 
 function validZone(zone: unknown) {

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ImagePlus, Plus, ChevronDown } from "lucide-react";
 import { BottomSheet } from "../../components/ui/sheet";
 import { Button } from "../../components/ui/primitives";
-import { validateTrip } from "./model";
+import { localDay, validateTrip } from "./model";
 
 import { Destinations, firstStop } from "./destinations";
 import { isSingleEmoji } from "../me/profile";
@@ -35,7 +35,7 @@ export function NewTrip({ initiallyOpen }: { initiallyOpen: boolean }) {
   return (
     <BottomSheet
       title="New Trip"
-      description="Add destinations in order. The first time zone sets the trip countdown."
+      description="Search for cities in travel order."
       open={open}
       onOpenChange={change}
       trigger={
@@ -52,7 +52,7 @@ export function NewTrip({ initiallyOpen }: { initiallyOpen: boolean }) {
           if (busy) return;
           const data = new FormData(e.currentTarget);
           const value = (name: string) => String(data.get(name) ?? "").trim();
-          if (stops.some((stop) => !stop.city || !stop.zone)) {
+          if (stops.some((stop) => !stop.city)) {
             setError("Pick a city from the dropdown for every destination.");
             return;
           }
@@ -61,8 +61,8 @@ export function NewTrip({ initiallyOpen }: { initiallyOpen: boolean }) {
             JSON.stringify(
               stops.map((stop) => ({
                 cityId: stop.city?.cityId,
-                countryCode: stop.code,
-                timeZone: stop.zone,
+                countryCode: stop.city?.countryCode,
+                timeZone: stop.city?.timeZone,
               })),
             ),
           );
@@ -70,7 +70,7 @@ export function NewTrip({ initiallyOpen }: { initiallyOpen: boolean }) {
           const input = {
             city: stops[0].city!.city,
             country: stops[0].city!.country,
-            timeZone: stops[0].zone,
+            timeZone: stops[0].city!.timeZone,
             startDate: value("startDate"),
             endDate: value("endDate"),
             emoji: value("emoji"),
@@ -107,26 +107,7 @@ export function NewTrip({ initiallyOpen }: { initiallyOpen: boolean }) {
         }}
       >
         <Destinations stops={stops} onChange={setStops} />
-        <div className="grid grid-cols-2 gap-2">
-          <label className="min-w-0">
-            Start date
-            <input
-              className={field + " px-1"}
-              type="date"
-              required
-              name="startDate"
-            />
-          </label>
-          <label className="min-w-0">
-            End date
-            <input
-              className={field + " px-1"}
-              type="date"
-              required
-              name="endDate"
-            />
-          </label>
-        </div>
+        <TripDates />
         <fieldset>
           <legend>
             Cover <span className="font-normal text-muted">(optional)</span>
@@ -210,5 +191,35 @@ export function NewTrip({ initiallyOpen }: { initiallyOpen: boolean }) {
         </Button>
       </form>
     </BottomSheet>
+  );
+}
+
+function TripDates() {
+  const [today] = useState(() =>
+    localDay(Intl.DateTimeFormat().resolvedOptions().timeZone, new Date()),
+  );
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <label className="min-w-0">
+        Start date
+        <input
+          className={field + " px-1"}
+          type="date"
+          defaultValue={today}
+          required
+          name="startDate"
+        />
+      </label>
+      <label className="min-w-0">
+        End date
+        <input
+          className={field + " px-1"}
+          type="date"
+          defaultValue={today}
+          required
+          name="endDate"
+        />
+      </label>
+    </div>
   );
 }
