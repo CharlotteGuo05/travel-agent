@@ -6,6 +6,7 @@ import {
   type Fields,
 } from "../../features/trip/track";
 import { validDate } from "../../features/trip/model";
+import { validBooking, readBooking, writeBooking } from "./booking";
 import { database } from "./database";
 import { result } from "./auth";
 
@@ -39,7 +40,7 @@ export async function tracks(
     const {
       rows: [access],
     } = await client.query(
-      `select t.start_date::text as first,t.end_date::text as last,
+      `select s.user_id,t.start_date::text as first,t.end_date::text as last,
 t.owner_id=s.user_id or m.role='editor' as edit from travel.trips t
 join travel.sessions s on s.token_hash=$1 and s.revoked_at is null and s.expires_at>now()
 left join travel.trip_members m on m.user_id=s.user_id and m.trip_id=t.id
@@ -48,6 +49,14 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     );
     if (!access) return missing();
     if (request.method === "GET") {
+      if (trackId) {
+        const found = await client.query(
+          "select 1 from travel.trip_tracks where trip_id=$1 and id=$2",
+          [tripId, trackId],
+        );
+        if (!found.rowCount) return missing();
+        return result(await readBooking(client, trackId, access.user_id));
+      }
       const day = request.nextUrl.searchParams.get("date");
       if (day !== null && !validDate(day))
         return invalid({ date: "Invalid day." });
@@ -91,6 +100,11 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
         return complete();
       }
     }
+    if (data.booking !== undefined && !validBooking(data.booking))
+      return result(
+        { error: "Use an HTTPS link and a PDF or image up to 3 MB." },
+        422,
+      );
     const f = { ...blankTrack };
     for (const k of Object.keys(f) as (keyof Fields)[])
       f[k] = typeof data[k] === "string" ? data[k].trim() : "";
@@ -168,6 +182,8 @@ select (a at time zone $5) at time zone $5 <> a as gap,
         : `insert into travel.trip_tracks as x (trip_id,id,${columns}) values ($1,$2,${values}) returning ${trackJSON} as item`,
       trackId ? [...params, data.version] : params,
     );
+    if (data.booking !== undefined)
+      await writeBooking(client, saved.item.id, access.user_id, data.booking);
     return complete(saved.item, trackId ? 200 : 201);
   }
   try {

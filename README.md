@@ -85,4 +85,8 @@ For private Supabase Storage photos, set SUPABASE_URL (HTTPS project origin), SU
 
 Open a saved Trip and choose a day. Owners and editors can use **Add to Trip** above the day pills. Start with a name and date for an untimed activity. Flights require both local times and time zones. Hotels require a later check-out date. Use the card’s ellipsis to edit or delete the plan. Deleting a Trip Track does not cancel a reservation.
 
-The editor retains input on failure. A repeated creation request uses the same ID. A stale edit shows the latest version and preserves your draft. Trip Track attachments and booking links belong to the separate attachments feature.
+The editor retains input on failure. A repeated creation request uses the same ID. A stale edit shows the latest version and preserves your draft. The itinerary options are Flight, Hotel, Restaurant and Others (Activity or Reservation). Booked offers private details immediately after scheduling. Pending can add these from Review. The Track menu opens the saved link and attachment.
+
+Run npm run db:up for the private bookings migration. One PDF, JPEG, PNG or WebP up to 3 MB, one HTTPS deep link and a confirmation number per account and Track are encrypted with a derived server key. Keep USER_ID_KEY stable. Deleting a Track deletes its private bookings. Only that account can retrieve its details while it retains Trip access.
+
+For live schedule import set AERODATABOX_RAPIDAPI_KEY on the server with an active AeroDataBox subscription on RapidAPI, then restart. Only the flight number and departure date go to the provider. No confirmation, link or file is sent. Without a key or matching schedule, retry or choose Enter manually. Scheduled times are editable and never inferred from an attachment.

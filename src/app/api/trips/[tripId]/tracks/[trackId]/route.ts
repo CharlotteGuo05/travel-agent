@@ -7,4 +7,4 @@ export async function PATCH(
   const { tripId, trackId } = await params;
   return tripRequest(request, tripId, false, "tracks", trackId);
 }
-export { PATCH as DELETE };
+export { PATCH as DELETE, PATCH as GET };

@@ -4,6 +4,7 @@ import { resolveDestinations } from "./places";
 import { discussion } from "./discussion";
 import { photos, galleryPhoto } from "./gallery";
 import { tracks, trackJSON } from "./tracks";
+import { lookup } from "./flight-import";
 import sharp from "sharp";
 import { database } from "./database";
 import { settings, result, withSession } from "./auth";
@@ -127,7 +128,7 @@ export async function tripRequest(
   request: NextRequest,
   id?: string,
   cover = false,
-  mode?: "discussion" | "gallery" | "tracks",
+  mode?: "discussion" | "gallery" | "tracks" | "flight",
   trackId?: string,
 ) {
   try {
@@ -144,6 +145,23 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "flight") {
+      const data = await request.json().catch(() => null);
+      if (
+        !/^[A-Z0-9]{2,3}\d{1,4}[A-Z]?$/.test(data?.number ?? "") ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(data?.date ?? "")
+      )
+        return result({ error: "Check your flight number and date." }, 422);
+      const allowed = await database().query(
+        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and $3::date between t.start_date and t.end_date and (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor'))`,
+        [hash, id, data.date],
+      );
+      if (!allowed.rowCount) return result({ error: "Trip unavailable." }, 403);
+      const options = await lookup(data.date, data.number).catch(() => null);
+      return options
+        ? result({ options })
+        : result({ error: "Flight search is unavailable." }, 503);
+    }
     if (id && mode === "tracks")
       return await tracks(request, hash, id, trackId);
     if (id && mode === "discussion") return await discussion(request, hash, id);
