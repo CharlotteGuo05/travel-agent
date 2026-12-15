@@ -165,7 +165,7 @@ export function Destinations({
   stops: Stop[];
   onChange: (stops: Stop[]) => void;
 }) {
-  const next = useRef(1);
+  const next = useRef(stops.length);
   return (
     <div className="grid gap-3">
       {stops.map((stop, index) => {

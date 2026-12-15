@@ -12,7 +12,14 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await page.getByRole("link", { name: "Create Trip" }).click();
   await page.getByRole("button", { name: "Create UserID" }).click();
   await page.getByRole("link", { name: "Continue to Create Trip" }).click();
-  const dialog = page.getByRole("dialog");
+  await expect(page).toHaveURL(/trips\/new/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to trips" }).click();
+  await page.getByRole("link", { name: "New Trip" }).click();
+  expect((await (await page.request.get("/api/trips")).json()).trips).toEqual(
+    [],
+  );
+  const dialog = page.getByRole("form", { name: "Trip header" });
   const country = dialog.getByRole("combobox", { name: "Country / region" });
   const city = dialog.getByRole("combobox", { name: "City", exact: true });
   const zone = dialog.getByRole("combobox", { name: "Time zone", exact: true });
@@ -45,15 +52,19 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await dialog.getByRole("button", { name: "Cover emoji" }).click();
   await dialog.getByRole("button", { name: "🌸" }).click();
   await expect(dialog.getByLabel("Custom emoji")).toHaveValue("🌸");
-  await dialog.getByRole("button", { name: "Create Trip" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog.getByRole("alert")).toContainText("before");
   await dialog.getByLabel("End date").fill("2090-04-02");
-  await dialog.getByRole("button", { name: "Create Trip" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
   await expect(page.locator("time")).toHaveAttribute("datetime", "2090-04-02");
   await expect(
     page.getByRole("heading", { name: /Osaka → Seoul/ }),
   ).toBeVisible();
-  await expect(page.getByText("Asia/Seoul", { exact: true })).toBeVisible();
+  await expect(page.getByText(/0 nights/)).toBeVisible();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await dialog.getByLabel("End date").fill("2090-04-03");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText(/1 night/)).toBeVisible();
   await page.getByRole("link", { name: "Back to trips" }).click();
   await expect(page.getByRole("link", { name: /Osaka/ })).toHaveCount(1);
   await page.reload();

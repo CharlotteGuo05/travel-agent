@@ -84,7 +84,7 @@ export function Account({ resume = false }: { resume?: boolean }) {
         setMessage(data.error);
         return;
       }
-      if (resume && action === "login") router.replace("/trips?create=1");
+      if (resume && action === "login") router.replace("/trips/new");
       setInput("");
       setState(action === "logout" ? "guest" : "member");
       if (action === "create" || action === "login")
@@ -202,7 +202,7 @@ export function Account({ resume = false }: { resume?: boolean }) {
         <>
           {resume && (
             <Button asChild>
-              <Link href="/trips?create=1">Continue to Create Trip</Link>
+              <Link href="/trips/new">Continue to Create Trip</Link>
             </Button>
           )}
           <MyTrips />

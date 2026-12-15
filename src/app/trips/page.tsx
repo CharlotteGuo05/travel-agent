@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { TripList } from "../../features/trip/trip-list";
 export default async function Trips({
   searchParams,
@@ -5,5 +6,6 @@ export default async function Trips({
   searchParams: Promise<{ range?: string; create?: string }>;
 }) {
   const { range, create } = await searchParams;
-  return <TripList range={range} create={create === "1"} />;
+  if (create === "1") redirect("/trips/new");
+  return <TripList range={range} />;
 }

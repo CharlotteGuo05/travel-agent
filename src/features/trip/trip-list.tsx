@@ -5,15 +5,8 @@ import { ListFilter, Luggage, Plus } from "lucide-react";
 import { Button } from "../../components/ui/primitives";
 import { filters, readFilter, groupTrips, type Trip } from "./model";
 import { TripCard } from "./trip-card";
-import { NewTrip } from "./new-trip";
 
-export function TripList({
-  range,
-  create = false,
-}: {
-  range?: string;
-  create?: boolean;
-}) {
+export function TripList({ range }: { range?: string }) {
   const [state, setState] = useState<"loading" | "guest" | "error" | Trip[]>(
     "loading",
   );
@@ -79,7 +72,18 @@ export function TripList({
     <section className="mx-auto max-w-3xl">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight">Upcoming Trips</h1>
-        {Array.isArray(state) && <NewTrip initiallyOpen={create} />}
+        {Array.isArray(state) && (
+          <Button asChild>
+            <Link
+              href={
+                filter === "all" ? "/trips/new" : "/trips/new?range=" + filter
+              }
+            >
+              <Plus size={17} />
+              New Trip
+            </Link>
+          </Button>
+        )}
       </div>
       {state === "loading" ? (
         <p role="status">Loading trips…</p>

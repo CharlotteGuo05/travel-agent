@@ -11,7 +11,7 @@ const access = `(t.owner_id=s.user_id or exists (
  select 1 from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id))`;
 const validSession = `s.token_hash=$1 and s.revoked_at is null and s.expires_at>now()`;
 
-async function create(request: NextRequest, hash: Buffer) {
+async function save(request: NextRequest, hash: Buffer, id?: string) {
   if (Number(request.headers.get("content-length")) > 4 * 1024 * 1024)
     return result({ error: "Use a photo smaller than 4 MB." }, 413);
   const form = await request.formData().catch(() => null);
@@ -25,10 +25,7 @@ async function create(request: NextRequest, hash: Buffer) {
   }
   const destinations = resolveDestinations(submitted);
   if (!destinations)
-    return result(
-      { error: "Select a country, city and time zone for each stop." },
-      422,
-    );
+    return result({ error: "Select a city for each stop." }, 422);
   const input = {
     ...destinations[0],
     startDate: field("startDate"),
@@ -66,10 +63,28 @@ async function create(request: NextRequest, hash: Buffer) {
       );
     }
   }
+  if (id) {
+    const { rows } = await database().query(
+      `select x.title from travel.trip_tracks x join travel.trips t on x.trip_id=t.id join travel.sessions s on ${validSession}
+where t.id=$2 and t.owner_id=s.user_id and x.local_date not between $3::date and $4::date order by x.local_date`,
+      [hash, id, input.startDate, input.endDate],
+    );
+    if (rows.length)
+      return result(
+        {
+          error: "Outside these dates: " + rows.map((r) => r.title).join(", "),
+        },
+        409,
+      );
+  }
   const {
     rows: [trip],
   } = await database().query(
-    `insert into travel.trips (owner_id,city,country,start_date,end_date,time_zone,cover_emoji,cover_image,destinations)
+    id
+      ? `update travel.trips t set city=$2,country=$3,start_date=$4,end_date=$5,time_zone=$6,cover_emoji=$7,
+cover_image=case when $11::boolean then t.cover_image else $8::bytea end,destinations=$9::jsonb
+from travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$10 returning t.id`
+      : `insert into travel.trips (owner_id,city,country,start_date,end_date,time_zone,cover_emoji,cover_image,destinations)
  select s.user_id,$2,$3,$4,$5,$6,$7,$8,$9::jsonb from travel.sessions s where ${validSession}
  returning id`,
     [
@@ -82,9 +97,13 @@ async function create(request: NextRequest, hash: Buffer) {
       input.emoji || null,
       image,
       JSON.stringify(destinations),
+      ...(id ? [id, field("keepImage") === "1" && !input.emoji && !image] : []),
     ],
   );
-  return trip ? result(trip, 201) : result({ error: "Signed out." }, 401);
+  if (id && !trip) return result({ error: "Trip unavailable." }, 404);
+  return trip
+    ? result(trip, id ? 200 : 201)
+    : result({ error: "Signed out." }, 401);
 }
 
 export async function tripRequest(
@@ -99,7 +118,7 @@ export async function tripRequest(
     )
       return result({ error: "Signed out." }, 401);
     const { origin, name } = settings();
-    if (request.method === "POST" && request.headers.get("origin") !== origin)
+    if (request.method !== "GET" && request.headers.get("origin") !== origin)
       return result({ error: "Unexpected request origin." }, 403);
     const token = request.cookies.get(name)?.value;
     if (!isToken(token)) return result({ error: "Signed out." }, 401);
@@ -128,7 +147,20 @@ export async function tripRequest(
       [hash],
     );
     if (!session.rowCount) return result({ error: "Signed out." }, 401);
-    if (request.method === "POST") return await create(request, hash);
+    if (request.method === "POST" || request.method === "PATCH")
+      return await save(request, hash, id);
+    if (id && request.method === "DELETE") {
+      const body = await request.json().catch(() => null);
+      const removed = await database().query(
+        body?.leave === true
+          ? `delete from travel.trip_members m using travel.sessions s, travel.trips t where ${validSession} and m.user_id=s.user_id and m.trip_id=$2 and t.id=m.trip_id and t.owner_id<>s.user_id`
+          : `delete from travel.trips t using travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$2 and coalesce((select string_agg(d->>'city',' → ' order by n) from jsonb_array_elements(t.destinations) with ordinality as cities(d,n)),t.city)=$3`,
+        body?.leave === true ? [hash, id] : [hash, id, body?.name],
+      );
+      return removed.rowCount
+        ? result({ ok: true })
+        : result({ error: "Trip unavailable or name changed." }, 404);
+    }
     const { rows } = await database().query(
       `select t.id,t.city,t.country,t.destinations,t.start_date::text as "startDate",t.end_date::text as "endDate",
  t.time_zone as "timeZone",coalesce(t.cover_emoji,'') as emoji,t.cover_image is not null as "hasImage",

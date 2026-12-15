@@ -6,3 +6,5 @@ export async function GET(
 ) {
   return tripRequest(request, (await params).tripId, false);
 }
+
+export { GET as PATCH, GET as DELETE };

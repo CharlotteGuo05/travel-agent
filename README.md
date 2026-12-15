@@ -62,11 +62,11 @@ The server stores the icon identifier or Unicode emoji in the existing avatar_pa
 
 ## Trip List
 
-Run `npm run db:up` after pulling changes to apply the cover and destination migrations to an existing local database. No new keys are needed. Visit [Trips](http://localhost:3000/trips), choose **New Trip**, and search worldwide by city. Both dates default to today on your device. Choose a match using the region shown. Country, coordinates and local time zone are filled automatically.
+Run `npm run db:up` after pulling changes to apply the cover and destination migrations to an existing local database. No new keys are needed. Visit [Trips](http://localhost:3000/trips), choose **New Trip**, and search worldwide by city on the Trip Detail Page. Choose Done to save. Leaving a new page without saving creates no Trip. Both dates default to today on your device. Choose a match using the region shown. Country, coordinates and local time zone are filled automatically.
 
 - Add, remove or reorder destinations. The first stop controls countdowns, date selection and filters. Each stop stores its GeoNames ID, coordinates, country, region and selected time zone. Existing single-city Trips keep their original details.
 - The city directory comes from [GeoNames cities1000](https://download.geonames.org/export/dump/) via cities-1000-structured 1.0.1, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app filters, ranks and reformats the bundled snapshot on the server. Some small places and recent changes may be absent. No external API key is needed.
 
 - Covers accept one emoji or a JPEG, PNG or WebP under 4 MB. The server strips metadata and stores a scaled WebP (up to 800 px and 512 KiB) in PostgreSQL. Only owners and members may fetch it. No original upload is retained.
 - Day counts and filter boundaries use the destination calendar. A one-month filter from January 31 ends on the last day of February. Active Trips always remain visible. Past Trips appear under All trips.
-- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. This first detail view only displays the summary and selected date. Editing and deleting Trips are planned separately.
+- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners can edit cities, dates and cover in place or confirm deletion by typing the city title. Members can leave. Copying the member link does not grant access.

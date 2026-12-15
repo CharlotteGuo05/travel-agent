@@ -3,9 +3,18 @@ import { cityNames, countryNames } from "../trip/places";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Button, Card } from "../../components/ui/primitives";
-import { Cover } from "./trip-card";
-import { localDay, readFilter, validDate, dateRange, type Trip } from "./model";
+import { Button } from "../../components/ui/primitives";
+import { Hero } from "./hero";
+import { TripEditor } from "./new-trip";
+import {
+  dayDiff,
+  status,
+  localDay,
+  readFilter,
+  validDate,
+  dateRange,
+  type Trip,
+} from "./model";
 
 export function TripDetail({
   id,
@@ -19,16 +28,19 @@ export function TripDetail({
   from?: string;
 }) {
   const [state, setState] = useState<
-    Trip | "loading" | "error" | "unavailable"
+    Trip | "new" | "loading" | "error" | "unavailable"
   >("loading");
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/trips/" + encodeURIComponent(id), {
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const response = await fetch(
+          id === "new" ? "/api/me" : "/api/trips/" + encodeURIComponent(id),
+          {
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
         if (!response.ok) {
           setState(
             [401, 404].includes(response.status) ? "unavailable" : "error",
@@ -36,7 +48,7 @@ export function TripDetail({
           return;
         }
         const trip = await response.json();
-        if (!controller.signal.aborted) setState(trip);
+        if (!controller.signal.aborted) setState(id === "new" ? "new" : trip);
       } catch {
         if (!controller.signal.aborted) setState("error");
       }
@@ -60,8 +72,13 @@ export function TripDetail({
         <ArrowLeft size={17} />
         {from === "me" ? "Back to Me" : "Back to trips"}
       </Link>
-      {typeof state !== "string" ? (
-        <TripDay trip={state} date={date} />
+      {state === "new" ? (
+        <>
+          <TripEditor range={filter} />
+          <ItineraryTitle />
+        </>
+      ) : typeof state !== "string" ? (
+        <TripDay trip={state} date={date} back={back} />
       ) : state === "loading" ? (
         <p>Loading trip…</p>
       ) : state === "unavailable" ? (
@@ -73,7 +90,44 @@ export function TripDetail({
   );
 }
 
-function TripDay({ trip, date }: { trip: Trip; date?: string }) {
+function ItineraryTitle() {
+  return <h2 className="mt-7 text-xl font-bold">Your Itinerary</h2>;
+}
+function TripDay({
+  trip,
+  date,
+  back,
+}: {
+  trip: Trip;
+  date?: string;
+  back: string;
+}) {
+  const [edit, setEdit] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState("");
+  const nights = dayDiff(trip.startDate, trip.endDate);
+  async function remove() {
+    try {
+      const r = await fetch("/api/trips/" + trip.id, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(trip.owned ? { name } : { leave: true }),
+      });
+      if (!r.ok) throw new Error();
+      location.replace(back);
+    } catch {
+      setMessage("Could not complete this action. Please try again.");
+    }
+  }
+  if (edit)
+    return (
+      <>
+        <TripEditor trip={trip} onCancel={() => setEdit(false)} />
+        <ItineraryTitle />
+      </>
+    );
+
   const today = localDay(trip.timeZone, new Date());
   const selected =
     date && validDate(date) && date >= trip.startDate && date <= trip.endDate
@@ -85,32 +139,91 @@ function TripDay({ trip, date }: { trip: Trip; date?: string }) {
           : today;
   return (
     <>
-      <Card className="flex items-center gap-4">
-        <Cover trip={trip} />
+      <Hero
+        image={trip.hasImage ? "/api/trips/" + trip.id + "/cover" : undefined}
+        emoji={trip.emoji}
+      />
+      <div className="mt-5 flex items-start justify-between gap-3">
         <div className="min-w-0 wrap-anywhere">
-          <h1 className="text-xl font-bold">
-            {cityNames(trip)}, {countryNames(trip)}
+          <p className="text-sm font-semibold text-accent">
+            {countryNames(trip)} · {status(trip, today)}
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">
+            {cityNames(trip)}
           </h1>
-          <p className="text-sm text-muted">{dateRange(trip)}</p>
-          <p className="text-sm text-muted">{trip.travelers.join(", ")}</p>
         </div>
-      </Card>
-      {!!trip.destinations?.length && (
-        <ol className="mt-4 grid gap-2">
-          {trip.destinations.map((stop, i) => (
-            <li
-              key={i}
-              className="flex flex-wrap items-center justify-between gap-2 text-sm"
+        {trip.owned && (
+          <Button variant="secondary" onClick={() => setEdit(true)}>
+            Edit
+          </Button>
+        )}
+      </div>
+      <p className="mt-3 font-medium">
+        {dateRange(trip)} · {nights} {nights === 1 ? "night" : "nights"}
+      </p>
+      <p className="mt-2 wrap-anywhere text-sm text-muted">
+        {trip.travelers.join(", ")}
+      </p>
+      <details className="mt-3 text-sm">
+        <summary className="cursor-pointer py-3 font-semibold">More</summary>
+        <div className="grid gap-2">
+          <Button
+            variant="secondary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(
+                  location.origin + "/trips/" + trip.id,
+                );
+                setMessage("Link copied. Only existing members can open it.");
+              } catch {
+                setMessage("Copy the link from the address bar.");
+              }
+            }}
+          >
+            Copy member link
+          </Button>
+          {!confirm ? (
+            <Button
+              variant="secondary"
+              className="text-red-800"
+              onClick={() => setConfirm(true)}
             >
-              <span>
-                {i + 1}. {stop.city}, {stop.country}
-              </span>
-              <span className="text-muted">{stop.timeZone}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <h2 className="mt-7 text-xl font-bold">Your itinerary</h2>
+              {trip.owned ? "Delete trip" : "Leave trip"}
+            </Button>
+          ) : (
+            <>
+              {trip.owned && (
+                <label className="wrap-anywhere">
+                  Type {cityNames(trip)} to permanently delete this trip and its
+                  contents.
+                  <input
+                    className="mt-2 block w-full rounded-xl border border-line p-3"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+              )}
+              <Button
+                disabled={trip.owned && name !== cityNames(trip)}
+                onClick={remove}
+              >
+                {trip.owned ? "Confirm deletion" : "Confirm leaving"}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setName("");
+                  setConfirm(false);
+                }}
+              >
+                Cancel
+              </Button>
+            </>
+          )}
+          {message && <p role="status">{message}</p>}
+        </div>
+      </details>
+      <ItineraryTitle />
       <time
         dateTime={selected}
         className="mt-2 inline-block rounded-full bg-ink px-4 py-2 text-sm text-white"
