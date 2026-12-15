@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
 import { Gallery } from "./gallery";
-import { Concierge } from "./concierge";
+import { Comments } from "./comments";
 import {
   CalendarCheck,
   SlidersHorizontal,
@@ -300,15 +300,7 @@ export function TripHeader({
         <span role="status" className="text-xs text-muted">
           {pending ? "Saving…" : problem ? "Not saved" : ""}
         </span>
-        {initial.id && (
-          <Concierge
-            trip={displayed}
-            jump={(day) => {
-              setFilter("all");
-              setChoice(day);
-            }}
-          />
-        )}
+        {initial.id && <Comments trip={displayed} />}
         {!pending && menu}
       </header>
       <Gallery

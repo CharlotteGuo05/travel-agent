@@ -177,15 +177,17 @@ export async function tripRequest(
       return await save(request, hash, id);
     if (id && request.method === "DELETE") {
       const body = await request.json().catch(() => null);
+      if (body?.leave !== true && body?.delete !== true)
+        return result({ error: "Choose an action." }, 400);
       const removed = await database().query(
         body?.leave === true
           ? `delete from travel.trip_members m using travel.sessions s, travel.trips t where ${validSession} and m.user_id=s.user_id and m.trip_id=$2 and t.id=m.trip_id and t.owner_id<>s.user_id`
-          : `delete from travel.trips t using travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$2 and coalesce((select string_agg(d->>'city',' → ' order by n) from jsonb_array_elements(t.destinations) with ordinality as cities(d,n)),t.city,'Untitled Trip')=$3`,
-        body?.leave === true ? [hash, id] : [hash, id, body?.name],
+          : `delete from travel.trips t using travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$2`,
+        [hash, id],
       );
       return removed.rowCount
         ? result({ ok: true })
-        : result({ error: "Trip unavailable or name changed." }, 404);
+        : result({ error: "Trip unavailable." }, 404);
     }
     const { rows } = await database().query(
       `select t.id,coalesce(t.city,'') as city,coalesce(t.country,'') as country,t.destinations,t.start_date::text as "startDate",t.end_date::text as "endDate",

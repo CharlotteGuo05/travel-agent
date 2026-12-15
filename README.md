@@ -62,20 +62,20 @@ The server stores the icon identifier or Unicode emoji in the existing avatar_pa
 
 ## Trip List
 
-Run `npm run db:up` after pulling changes to apply the cover, destination and draft migrations to an existing local database. No new keys are needed. Visit [Trips](http://localhost:3000/trips), choose **New Trip**, and search worldwide by city on the Trip Detail Page. Click the title, dates or cover to edit inline. Changes save automatically from the first edit, even before choosing a city. Click more for another stop. Type one emoji or letter on the cover or double-click for a photo. Both dates default to today on your device. Choose a match using the region shown. Country, coordinates and local time zone are filled automatically.
+Run `npm run db:up` after pulling changes to apply the cover, destination, draft and comment migrations to an existing local database. No new keys are needed. Visit [Trips](http://localhost:3000/trips), choose **New Trip**, and search worldwide by city on the Trip Detail Page. Click the title, dates or cover to edit inline. Changes save automatically from the first edit, even before choosing a city. Click more for another stop. Type one emoji or letter on the cover or double-click for a photo. Both dates default to today on your device. Choose a match using the region shown. Country, coordinates and local time zone are filled automatically.
 
 - Add, remove or reorder destinations. The first stop controls countdowns, date selection and filters. Each stop stores its GeoNames ID, coordinates, country, region and selected time zone. Existing single-city Trips keep their original details.
 - The city directory comes from [GeoNames cities1000](https://download.geonames.org/export/dump/) via cities-1000-structured 1.0.1, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app filters, ranks and reformats the bundled snapshot on the server. Some small places and recent changes may be absent. No external API key is needed.
 
 - Covers accept one emoji or a JPEG, PNG or WebP under 4 MB. The server strips metadata and stores a scaled WebP (up to 800 px and 512 KiB) in PostgreSQL. Only owners and members may fetch it. No original upload is retained.
 - Day counts and filter boundaries use the destination calendar. A one-month filter from January 31 ends on the last day of February. Active Trips always remain visible. Past Trips appear under All trips.
-- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners can edit cities, dates and cover in place or confirm deletion by typing the city title. Members can leave. Copying the member link does not grant access.
+- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners can edit cities, dates and cover in place or delete a Trip immediately from the menu. Members can leave. Copying the member link does not grant access.
 
 ## Trip Detail Page
 
 Click a day to update the selected date in the URL. Reload or copy the member link to open that day. Invalid dates fall back to the closest Trip day to today at the first destination. The header autosaves in place. Date edits must include both dates of every Trip Track.
 
-The Concierge bubble opens all discussions for the Trip. Members can post notes and reply. Authors and editors can cancel or reopen notes. Editors and owners can mark a note added by linking an existing Trip Track. A link does not modify the itinerary.
+Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Members can comment and reply. Authors, editors and owners can click Resolved to move a thread and its replies to Resolved, then Reopen to return it to Open. No Trip Track changes are involved.
 
 The gallery reads ordinary photos from existing Trip Track attachments, sorted by itinerary order. An attachment with only_me visibility is available only to its uploader while they still have access to the Trip. The server checks membership again for each image. Cover uploads continue to use the local database without extra configuration.
 

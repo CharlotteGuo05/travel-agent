@@ -87,25 +87,41 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await page.reload();
   await expect(days.last()).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("No plans yet")).toBeVisible();
-  await page.getByRole("button", { name: "Concierge" }).click();
-  const panel = page.getByRole("dialog", { name: "Concierge" });
-  await panel.getByLabel("New Note").fill("Visit the park?");
+  await page.getByRole("button", { name: "Comments" }).click();
+  const desktop = (page.viewportSize()?.width ?? 0) >= 960;
+  const panel = page.getByRole(desktop ? "complementary" : "dialog", {
+    name: "Comments",
+  });
+  if (desktop) {
+    await expect(panel).toBeVisible();
+    await days.first().click();
+    await expect(days.first()).toHaveAttribute("aria-pressed", "true");
+    await days.last().click();
+  }
+  await panel.getByLabel("New comment").fill("Visit the park?");
   await panel.getByRole("button", { name: "Post" }).click();
   await expect(panel.getByText("Visit the park?")).toBeVisible();
   await panel.getByText("0 replies", { exact: false }).click();
   await panel.getByLabel("Reply", { exact: true }).fill("Before lunch");
   await panel.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(panel.getByText("Before lunch")).toBeVisible();
-  page.once("dialog", (d) => d.accept());
-  await panel.getByRole("button", { name: "Resolve as cancelled" }).click();
+  await panel
+    .getByRole("article")
+    .getByRole("button", { name: "Resolved" })
+    .click();
+  await expect(panel.getByText("No open comments.")).toBeVisible();
+  await panel.getByRole("button", { name: "Resolved", exact: true }).click();
+  await expect(panel.getByText("Visit the park?")).toBeVisible();
   await panel.getByRole("button", { name: "Reopen" }).click();
+  await expect(panel.getByText("No resolved comments.")).toBeVisible();
+  await panel.getByRole("button", { name: "Open", exact: true }).click();
   await expect(
-    panel.getByRole("button", { name: "Resolve as cancelled" }),
+    panel.getByRole("article").getByRole("button", { name: "Resolved" }),
   ).toBeVisible();
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(days.last()).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("button", { name: "Concierge, 1 open" }),
+    page.getByRole("button", { name: "Comments, 1 open" }),
   ).toBeVisible();
   await expect(page.getByText("1 night", { exact: true })).toBeVisible();
   await expect(
@@ -197,19 +213,12 @@ test("create from guest, persist, open day one, filter and protect cover", async
   ).toBe(200);
   expect((await client.get(path + "/cover")).status()).toBe(200);
   expect(
-    (
-      await request.delete(path, { headers, data: { name: "Denver" } })
-    ).status(),
+    (await request.delete(path, { headers, data: { delete: true } })).status(),
   ).toBe(401);
-  expect(
-    (
-      await client.delete(path, { headers, data: { name: "Wrong name" } })
-    ).status(),
-  ).toBe(404);
-  expect((await client.get(path)).status()).toBe(200);
-  expect(
-    (await client.delete(path, { headers, data: { name: "Denver" } })).status(),
-  ).toBe(200);
+  await page.goto(path.replace("/api", ""));
+  await page.getByLabel("Trip options").click();
+  await page.getByRole("button", { name: "Delete trip" }).click();
+  await expect(page).toHaveURL(/\/trips$/);
   expect((await client.get(path)).status()).toBe(404);
   expect((await client.get(path + "/cover")).status()).toBe(404);
 });

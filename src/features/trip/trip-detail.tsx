@@ -1,5 +1,5 @@
 "use client";
-import { cityNames } from "../trip/places";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronLeft, EllipsisVertical } from "lucide-react";
@@ -108,20 +108,22 @@ export function TripDetail({
   );
 }
 function Menu({ trip, back }: { trip: Trip; back: string }) {
-  const [confirm, setConfirm] = useState(false);
-  const [name, setName] = useState("");
+  const [removing, setRemoving] = useState(false);
   const [message, setMessage] = useState("");
 
   async function remove() {
+    if (removing) return;
+    setRemoving(true);
     try {
       const r = await fetch("/api/trips/" + trip.id, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(trip.owned ? { name } : { leave: true }),
+        body: JSON.stringify(trip.owned ? { delete: true } : { leave: true }),
       });
       if (!r.ok) throw new Error();
       location.replace(back);
     } catch {
+      setRemoving(false);
       setMessage("Could not complete this action. Please try again.");
     }
   }
@@ -154,44 +156,14 @@ function Menu({ trip, back }: { trip: Trip; back: string }) {
         >
           Copy member link
         </Button>
-        {!confirm ? (
-          <Button
-            variant="secondary"
-            className="text-red-800"
-            onClick={() => setConfirm(true)}
-          >
-            {trip.owned ? "Delete trip" : "Leave trip"}
-          </Button>
-        ) : (
-          <>
-            {trip.owned && (
-              <label className="wrap-anywhere">
-                Type {cityNames(trip)} to permanently delete this trip and its
-                contents.
-                <input
-                  className="mt-2 block w-full rounded-xl border border-line p-3"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-            )}
-            <Button
-              disabled={trip.owned && name !== cityNames(trip)}
-              onClick={remove}
-            >
-              {trip.owned ? "Confirm deletion" : "Confirm leaving"}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setName("");
-                setConfirm(false);
-              }}
-            >
-              Cancel
-            </Button>
-          </>
-        )}
+        <Button
+          variant="secondary"
+          className="text-red-800"
+          disabled={removing}
+          onClick={remove}
+        >
+          {trip.owned ? "Delete trip" : "Leave trip"}
+        </Button>
         {message && <p role="status">{message}</p>}
       </div>
     </details>

@@ -43,7 +43,7 @@ select a.editor,coalesce((select json_agg(items order by items.activity desc) fr
     /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
   const action = data?.action;
   const invalid = () =>
-    result({ error: "Check your note and try again." }, 422);
+    result({ error: "Check your comment and try again." }, 422);
   if (action === "note" || action === "reply") {
     if (!body || body.length > 4000) return invalid();
     if (action === "note") {
@@ -65,23 +65,19 @@ select a.editor,coalesce((select json_agg(items order by items.activity desc) fr
     );
     if (r.rowCount) return result({ ok: true }, 201);
   } else {
-    if (
-      !uuid(data?.thread) ||
-      !["added", "cancelled", "reopen"].includes(action)
-    )
+    if (!uuid(data?.thread) || !["resolved", "reopen"].includes(action))
       return invalid();
-    if (action === "added" && !uuid(data.track)) return invalid();
+
     const r = await database().query(
       member +
         `
  update travel.threads h set resolution=nullif($4::text,'reopen'),
  resolved_at=case when $4='reopen' then null else now() end,
- resolved_by=case when $4='reopen' then null else a.user_id end,track_id=$5::uuid
+ resolved_by=case when $4='reopen' then null else a.user_id end,track_id=null
  from actor a where h.trip_id=a.id and h.id=$3
  and (h.resolution is not null)=($4='reopen')
- and (a.editor or (h.author_id=a.user_id and $4<>'added'))
- and ($4<>'added' or exists(select from travel.trip_tracks x where x.id=$5 and x.trip_id=a.id))`,
-      [...args, data.thread, action, action === "added" ? data.track : null],
+ and (a.editor or h.author_id=a.user_id)`,
+      [...args, data.thread, action],
     );
     if (r.rowCount) return result({ ok: true });
   }

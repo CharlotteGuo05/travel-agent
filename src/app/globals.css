@@ -49,3 +49,14 @@ body:has([data-trip-detail]) > header {
 body:has([data-trip-detail]) main {
   padding: max(1rem, env(safe-area-inset-top)) clamp(0.8rem, 3vw, 1.25rem) 7rem;
 }
+
+@media (min-width: 960px) {
+  body:has([data-comments]) main {
+    --comments-width: clamp(340px, 34vw, 460px);
+    max-width: none;
+    padding-right: calc(var(--comments-width) + 2rem);
+  }
+  [data-comments] {
+    width: var(--comments-width);
+  }
+}
