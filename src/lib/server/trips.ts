@@ -1,6 +1,8 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveDestinations } from "./places";
+import { discussion } from "./discussion";
+import { photos, galleryPhoto } from "./gallery";
 import sharp from "sharp";
 import { database } from "./database";
 import { settings, result, withSession } from "./auth";
@@ -74,7 +76,7 @@ async function save(request: NextRequest, hash: Buffer, id?: string) {
   if (id) {
     const { rows } = await database().query(
       `select x.title from travel.trip_tracks x join travel.trips t on x.trip_id=t.id join travel.sessions s on ${validSession}
-where t.id=$2 and t.owner_id=s.user_id and x.local_date not between $3::date and $4::date order by x.local_date`,
+where t.id=$2 and t.owner_id=s.user_id and (x.local_date not between $3::date and $4::date or x.end_date not between $3::date and $4::date) order by x.local_date`,
       [hash, id, input.startDate, input.endDate],
     );
     if (rows.length)
@@ -124,6 +126,7 @@ export async function tripRequest(
   request: NextRequest,
   id?: string,
   cover = false,
+  mode?: "discussion" | "gallery",
 ) {
   try {
     if (
@@ -139,6 +142,15 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "discussion") return await discussion(request, hash, id);
+    if (id && mode === "gallery")
+      return await galleryPhoto(
+        hash,
+        id,
+        request.nextUrl.searchParams.get("photo") ?? "",
+        access,
+        validSession,
+      );
     if (cover) {
       const {
         rows: [row],
@@ -165,20 +177,30 @@ export async function tripRequest(
       return await save(request, hash, id);
     if (id && request.method === "DELETE") {
       const body = await request.json().catch(() => null);
+      if (body?.leave !== true && body?.delete !== true)
+        return result({ error: "Choose an action." }, 400);
       const removed = await database().query(
         body?.leave === true
           ? `delete from travel.trip_members m using travel.sessions s, travel.trips t where ${validSession} and m.user_id=s.user_id and m.trip_id=$2 and t.id=m.trip_id and t.owner_id<>s.user_id`
-          : `delete from travel.trips t using travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$2 and coalesce((select string_agg(d->>'city',' → ' order by n) from jsonb_array_elements(t.destinations) with ordinality as cities(d,n)),t.city,'Untitled Trip')=$3`,
-        body?.leave === true ? [hash, id] : [hash, id, body?.name],
+          : `delete from travel.trips t using travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$2`,
+        [hash, id],
       );
       return removed.rowCount
         ? result({ ok: true })
-        : result({ error: "Trip unavailable or name changed." }, 404);
+        : result({ error: "Trip unavailable." }, 404);
     }
     const { rows } = await database().query(
       `select t.id,coalesce(t.city,'') as city,coalesce(t.country,'') as country,t.destinations,t.start_date::text as "startDate",t.end_date::text as "endDate",
  t.time_zone as "timeZone",coalesce(t.cover_emoji,'') as emoji,t.cover_image is not null as "hasImage",
  t.owner_id=s.user_id as owned,
+ ${
+   id
+     ? `array(select a.id ${photos} order by x.local_date,x.starts_at nulls last,x.created_at,x.id,a.id) as gallery,
+ (select count(*)::int from travel.threads h where h.trip_id=t.id and h.resolution is null) as "openCount",
+ coalesce((select json_agg(json_build_object('id',x.id,'title',x.title,'date',x.local_date,'kind',x.kind,'status',x.status,'location',x.location,'time',to_char(x.starts_at at time zone x.time_zone,'HH24:MI')) order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks,`
+     : ""
+ }
+
  array_prepend(owner.display_name,array(
    select u.display_name from travel.trip_members m join travel.users u on u.id=m.user_id
    where m.trip_id=t.id and u.id<>t.owner_id order by u.display_name)) as travelers

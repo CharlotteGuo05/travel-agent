@@ -49,6 +49,11 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await expect(page.getByText("Saving…")).toHaveCount(0);
   await page.reload();
   await expect(page.getByAltText("Trip cover")).toBeVisible();
+  await page.getByRole("button", { name: "View all" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Cover gallery" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close gallery" }).click();
   await cover.hover();
   await page.getByRole("button", { name: "Remove photo" }).click();
   await expect(page.getByAltText("Trip cover")).toHaveCount(0);
@@ -77,6 +82,61 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await expect(page.getByText("Saving…")).toHaveCount(0);
   await page.reload();
   await expect(days).toHaveCount(2);
+  await days.last().click();
+  await expect(page).toHaveURL(/date=2090-04-03/);
+  await page.reload();
+  await expect(days.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("No plans yet")).toBeVisible();
+  await page.getByRole("button", { name: "Comments" }).click();
+  const desktop = (page.viewportSize()?.width ?? 0) >= 960;
+  const panel = page.getByRole(desktop ? "complementary" : "dialog", {
+    name: "Comments",
+  });
+  if (desktop) {
+    await expect(panel).toBeVisible();
+    await days.first().click();
+    await expect(days.first()).toHaveAttribute("aria-pressed", "true");
+    await days.last().click();
+  }
+  await panel.getByLabel("New comment").fill("Visit the park?");
+  await panel.getByRole("button", { name: "Post" }).click();
+  await expect(panel.getByText("Visit the park?")).toBeVisible();
+  const list = panel.locator("[data-comment-list]");
+  const box = panel.getByLabel("New comment");
+  await expect
+    .poll(async () => {
+      const a = await list.boundingBox(),
+        b = await box.boundingBox();
+      return !!a && !!b && a.y + a.height <= b.y;
+    })
+    .toBe(true);
+  await panel.getByText("0 replies", { exact: false }).click();
+  await panel.getByLabel("Reply", { exact: true }).fill("Before lunch");
+  await panel.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(panel.getByText("Before lunch")).toBeVisible();
+  await panel
+    .getByRole("article")
+    .getByRole("button", { name: "Unresolved", exact: true })
+    .click();
+  await expect(panel.getByText("No unresolved comments.")).toBeVisible();
+  await panel.getByRole("button", { name: "Resolved", exact: true }).click();
+  await expect(panel.getByText("Visit the park?")).toBeVisible();
+  await panel
+    .getByRole("article")
+    .getByRole("button", { name: "Resolved", exact: true })
+    .click();
+  await expect(panel.getByText("No resolved comments.")).toBeVisible();
+  await panel.getByRole("button", { name: "Unresolved", exact: true }).click();
+  await expect(
+    panel
+      .getByRole("article")
+      .getByRole("button", { name: "Unresolved", exact: true }),
+  ).toBeVisible();
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(days.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "Comments, 1 unresolved" }),
+  ).toBeVisible();
   await expect(page.getByText("1 night", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Osaka → Seoul/ }),
@@ -99,6 +159,14 @@ test("create from guest, persist, open day one, filter and protect cover", async
   const headers = { Origin: baseURL! };
   const { trips } = await (await client.get("/api/trips")).json();
   expect(trips).toHaveLength(1);
+  const target = "/api/trips/" + trips[0].id;
+  expect((await request.get(target + "/discussion")).status()).toBe(401);
+  expect((await request.get(target + "/gallery?photo=unknown")).status()).toBe(
+    401,
+  );
+  expect((await client.get(target + "/gallery?photo=unknown")).status()).toBe(
+    404,
+  );
   expect(trips[0]).toMatchObject({
     emoji: "🌸",
     timeZone: "Asia/Tokyo",
@@ -159,19 +227,90 @@ test("create from guest, persist, open day one, filter and protect cover", async
   ).toBe(200);
   expect((await client.get(path + "/cover")).status()).toBe(200);
   expect(
-    (
-      await request.delete(path, { headers, data: { name: "Denver" } })
-    ).status(),
+    (await request.delete(path, { headers, data: { delete: true } })).status(),
   ).toBe(401);
-  expect(
-    (
-      await client.delete(path, { headers, data: { name: "Wrong name" } })
-    ).status(),
-  ).toBe(404);
-  expect((await client.get(path)).status()).toBe(200);
-  expect(
-    (await client.delete(path, { headers, data: { name: "Denver" } })).status(),
-  ).toBe(200);
+  await page.goto(path.replace("/api", ""));
+  await page.getByLabel("Trip options").click();
+  await page.getByRole("button", { name: "Delete trip" }).click();
+  await expect(page).toHaveURL(/\/trips$/);
   expect((await client.get(path)).status()).toBe(404);
   expect((await client.get(path + "/cover")).status()).toBe(404);
+});
+
+test("member gallery, selected-day filter and read-only header", async ({
+  page,
+}) => {
+  const id = "10000000-0000-4000-8000-000000000099";
+  const path = "/api/trips/" + id;
+  const photo = await sharp({
+    create: { width: 60, height: 40, channels: 3, background: "teal" },
+  })
+    .png()
+    .toBuffer();
+  await page.route("**" + path + "/gallery?*", (route) =>
+    route.fulfill({ contentType: "image/png", body: photo }),
+  );
+  await page.route("**" + path, (route) =>
+    route.fulfill({
+      json: {
+        id,
+        owned: false,
+        travelers: ["Test traveler"],
+        city: "Chicago",
+        country: "United States",
+        timeZone: "America/Chicago",
+        startDate: "2026-12-24",
+        endDate: "2026-12-26",
+        emoji: "C",
+        hasImage: false,
+        gallery: ["one", "two"],
+        tracks: [
+          {
+            id: "cruise",
+            date: "2026-12-24",
+            time: "10:30",
+            kind: "activity",
+            title: "Architecture cruise",
+            status: "booked",
+          },
+          {
+            id: "lunch",
+            date: "2026-12-24",
+            time: "12:30",
+            kind: "restaurant",
+            title: "Lunch",
+            status: "pending",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/trips/" + id + "?date=2026-12-24&range=3");
+  await expect(page.getByRole("heading", { name: "Chicago" })).toBeAttached();
+  await expect(page.getByLabel("Start date")).toHaveCount(0);
+  await expect(page.getByLabel("Upload cover photo")).toHaveCount(0);
+  await page.getByRole("button", { name: "View all" }).click();
+  const gallery = page.getByRole("dialog", { name: "Cover gallery" });
+  await expect(gallery.getByText("1 / 3")).toBeVisible();
+  await gallery.getByRole("button", { name: "Next photo" }).click();
+  await expect(gallery.getByAltText("Trip photo 1")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(gallery.getByText("3 / 3")).toBeVisible();
+  await gallery.getByRole("button", { name: "Close gallery" }).click();
+  await expect(page.getByText("Lunch")).toBeVisible();
+  await page.getByLabel("Filter by booking status").selectOption("booked");
+  await expect(page.getByText("Architecture cruise")).toBeVisible();
+  await expect(page.getByText("Lunch")).toHaveCount(0);
+  await page
+    .getByRole("group", { name: "Trip days" })
+    .getByRole("button")
+    .last()
+    .click();
+  await expect(page).toHaveURL(/date=2026-12-26&range=3/);
+  await expect(
+    page.getByRole("link", { name: "Back to trips" }),
+  ).toHaveAttribute("href", "/trips?range=3");
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+  ).toBe(true);
 });

@@ -1,0 +1,251 @@
+import { useState, useSyncExternalStore } from "react";
+import { MessageCircle, Check, X } from "lucide-react";
+import { BottomSheet } from "../../components/ui/sheet";
+import { Button } from "../../components/ui/primitives";
+import type { Trip } from "./model";
+
+type Note = { author: string; body: string; created: string };
+type Thread = Note & {
+  id: string;
+  resolution: null | "added" | "resolved";
+  resolved: string;
+  resolver: string;
+  track: string | null;
+  manage: boolean;
+  replies: Note[];
+};
+type Board = { editor: boolean; threads: Thread[] };
+
+function Message({ note }: { note: Note }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs text-muted">
+        <strong className="text-ink">{note.author}</strong> ·{" "}
+        {new Date(note.created).toLocaleString()}
+      </p>
+      <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{note.body}</p>
+    </div>
+  );
+}
+
+const query = "(min-width: 960px)";
+function subscribe(update: () => void) {
+  const media = window.matchMedia(query);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
+export function Comments({ trip }: { trip: Trip }) {
+  const desktop = useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+  const [open, setOpen] = useState(false);
+  const [resolved, setResolved] = useState(false);
+  const [board, setBoard] = useState<Board>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const path = "/api/trips/" + trip.id + "/discussion";
+  const count = board
+    ? board.threads.filter((t) => !t.resolution).length
+    : trip.openCount;
+  const threads = board?.threads.filter((t) => !!t.resolution === resolved);
+  async function refresh(action?: string, thread?: string) {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      if (action) {
+        const key = thread ?? "new";
+        const r = await fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, thread, body: drafts[key] }),
+        });
+        if (!r.ok) setError((await r.json()).error);
+        else {
+          setDrafts((old) => ({ ...old, [key]: "" }));
+        }
+      }
+      const response = await fetch(path, { cache: "no-store" });
+      if (!response.ok) {
+        setBoard(undefined);
+        throw new Error();
+      }
+      setBoard(await response.json());
+    } catch {
+      setError("Could not sync. Refresh to check the latest comments.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  function composer(key: string) {
+    const value = drafts[key] ?? "";
+    return (
+      <form
+        className="mt-3 flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void refresh(
+            key === "new" ? "note" : "reply",
+            key === "new" ? undefined : key,
+          );
+        }}
+      >
+        <textarea
+          aria-label={key === "new" ? "New comment" : "Reply"}
+          placeholder={key === "new" ? "Write a comment…" : "Write a reply"}
+          disabled={busy}
+          maxLength={4000}
+          rows={2}
+          className="max-h-[18dvh] min-w-0 flex-1 rounded-xl border border-line p-3 text-base"
+          value={value}
+          onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
+        />
+        <Button type="submit" disabled={busy || !value.trim()}>
+          {key === "new" ? "Post" : "Reply"}
+        </Button>
+      </form>
+    );
+  }
+  const trigger = (
+    <button
+      type="button"
+      onClick={desktop ? () => toggle(!open) : undefined}
+      aria-expanded={open}
+      aria-label={"Comments" + (count ? ", " + count + " unresolved" : "")}
+      className="relative grid size-10 place-items-center rounded-full bg-canvas aria-expanded:bg-mint"
+    >
+      <MessageCircle size={18} />
+      {!!count && (
+        <span className="absolute -top-1 -right-1 rounded-full bg-accent px-1.5 text-xs text-white">
+          {count}
+        </span>
+      )}
+    </button>
+  );
+  function toggle(v: boolean) {
+    setOpen(v);
+    if (v) {
+      setResolved(false);
+      void refresh();
+    }
+  }
+  const content = (
+    <>
+      <div className="flex gap-2">
+        {["Unresolved", "Resolved"].map((label, i) => (
+          <Button
+            key={label}
+            aria-pressed={resolved === !!i}
+            variant={resolved === !!i ? "primary" : "secondary"}
+            onClick={() => setResolved(!!i)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {error && (
+        <p role="alert">
+          {error} <button onClick={() => refresh()}>Refresh</button>
+        </p>
+      )}
+      {busy && <p role="status">Syncing…</p>}
+      <div
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        data-comment-list
+      >
+        {threads?.length === 0 && (
+          <p className="my-5 text-sm text-muted">
+            {resolved ? "No resolved comments." : "No unresolved comments."}
+          </p>
+        )}
+        {threads?.map((t) => {
+          return (
+            <article
+              key={t.id}
+              className="mt-4 border-t border-line py-4 text-sm"
+            >
+              <div className="mb-2 flex items-center justify-end gap-2">
+                <button
+                  aria-pressed={resolved}
+                  disabled={busy || !t.manage}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-canvas px-3 text-xs font-semibold text-muted enabled:hover:ring-1 enabled:hover:ring-accent aria-pressed:bg-mint aria-pressed:text-accent"
+                  onClick={() =>
+                    refresh(resolved ? "reopen" : "resolved", t.id)
+                  }
+                >
+                  {resolved && <Check size={14} />}
+                  {resolved ? "Resolved" : "Unresolved"}
+                </button>
+              </div>
+              <Message note={t} />
+              <details className="mt-3">
+                <summary className="cursor-pointer font-semibold">
+                  {t.replies.length}{" "}
+                  {t.replies.length === 1 ? "reply" : "replies"}
+                  {!resolved ? " · Reply" : ""}
+                </summary>
+                <div className="grid gap-3 border-l-2 border-mint pl-3">
+                  {t.replies.map((reply, i) => (
+                    <Message note={reply} key={i} />
+                  ))}
+                  {!resolved && composer(t.id)}
+                </div>
+              </details>
+              {resolved && (
+                <p className="mt-2 text-xs text-muted">
+                  Resolved by {t.resolver} ·{" "}
+                  {new Date(t.resolved).toLocaleString()}
+                </p>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {!resolved && (
+        <div className="shrink-0 border-t border-line bg-surface">
+          {composer("new")}
+        </div>
+      )}
+    </>
+  );
+  if (!desktop)
+    return (
+      <BottomSheet
+        fill
+        title="Comments"
+        description="Comments for this trip"
+        trigger={trigger}
+        open={open}
+        onOpenChange={toggle}
+      >
+        {content}
+      </BottomSheet>
+    );
+  return (
+    <>
+      {trigger}
+      {open && (
+        <aside
+          data-comments
+          aria-label="Comments"
+          className="fixed top-0 right-0 bottom-24 z-10 flex flex-col border-l border-line bg-surface px-6 pb-3 text-left"
+        >
+          <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-surface py-4">
+            <h2 className="text-xl font-semibold">Comments</h2>
+            <button
+              aria-label="Close"
+              className="rounded-full bg-canvas p-2"
+              onClick={() => toggle(false)}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          {content}
+        </aside>
+      )}
+    </>
+  );
+}

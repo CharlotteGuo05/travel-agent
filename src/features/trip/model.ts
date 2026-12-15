@@ -9,10 +9,22 @@ export type TripInput = {
   timeZone: string;
   emoji: string;
 };
+export type TrackSummary = {
+  id: string;
+  title: string;
+  date: string;
+  kind: string;
+  status: string;
+  location: string | null;
+  time: string | null;
+};
 export type Trip = TripInput & {
   id: string;
   destinations?: Destination[];
   owned: boolean;
+  gallery?: string[];
+  openCount?: number;
+  tracks?: TrackSummary[];
   hasImage: boolean;
   travelers: string[];
 };
