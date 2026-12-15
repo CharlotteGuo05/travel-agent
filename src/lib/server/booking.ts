@@ -49,12 +49,8 @@ export function validBooking(value: Booking) {
         : head.startsWith("52494646") && head.endsWith("57454250");
 }
 function key() {
-  return hkdfSync(
-    "sha256",
-    settings().key,
-    "",
-    "travel-private-booking-v1",
-    32,
+  return Buffer.from(
+    hkdfSync("sha256", settings().key, "", "travel-private-booking-v1", 32),
   );
 }
 export async function readBooking(
