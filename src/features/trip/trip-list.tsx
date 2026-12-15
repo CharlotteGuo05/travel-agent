@@ -71,7 +71,9 @@ export function TripList({ range }: { range?: string }) {
   return (
     <section className="mx-auto max-w-3xl">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Upcoming Trips</h1>
+        <h1 className="text-[28px] leading-[34px] font-semibold tracking-tight">
+          Upcoming Trips
+        </h1>
         {Array.isArray(state) && (
           <Button asChild>
             <Link
@@ -94,7 +96,7 @@ export function TripList({ range }: { range?: string }) {
         </div>
       ) : state === "guest" ? (
         <div className="flex min-h-[50svh] flex-col items-center justify-center gap-4">
-          <span className="rounded-full bg-mint p-5 text-accent">
+          <span className="rounded-full bg-neutral-pill p-5 text-muted">
             <Luggage size={34} />
           </span>
           <p className="text-muted">Your trips will appear here.</p>
@@ -152,7 +154,7 @@ export function TripList({ range }: { range?: string }) {
           </div>
           {past.length > 0 && (
             <>
-              <h2 className="mt-8 mb-4 text-xl font-bold">Past Trips</h2>
+              <h2 className="mt-8 mb-4 text-xl font-semibold">Past Trips</h2>
               <div className="grid gap-3">{cards(past)}</div>
             </>
           )}

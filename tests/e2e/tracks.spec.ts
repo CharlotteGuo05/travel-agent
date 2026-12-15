@@ -69,7 +69,30 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   });
   const { id } = await created.json();
   const endpoint = "/api/trips/" + id + "/tracks";
+  await page.clock.setFixedTime(new Date("2027-04-02T14:00:00Z"));
+  let forecasts = 0;
+  await page.route("https://api.open-meteo.com/**", (route) => {
+    forecasts++;
+    return route.fulfill({
+      json: {
+        daily: {
+          time: ["2027-04-02", "2027-04-03"],
+          weather_code: [71, 0],
+          temperature_2m_min: [-3, 1],
+          temperature_2m_max: [2, 8],
+        },
+      },
+    });
+  });
   await page.goto("/trips/" + id + "?date=2027-04-02");
+  await page.getByRole("button", { name: "Show weather" }).click();
+  const weather = page.getByRole("region", { name: "Weather" });
+  await expect(weather).toContainText("Snow");
+  await page.getByRole("button", { name: /April 3, 2027/ }).click();
+  await expect(weather).toContainText("Clear");
+  expect(forecasts).toBe(1);
+  await page.getByRole("button", { name: /April 2, 2027/ }).click();
+  await page.getByRole("button", { name: "Hide weather" }).click();
   const dialog = page.getByRole("dialog");
   const field = (name: string) => dialog.getByLabel(name, { exact: true });
   const save = () =>

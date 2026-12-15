@@ -60,12 +60,12 @@ export function TrackEditor(props: Props) {
             aria-label={["Edit", props.event, props.track.title]
               .filter(Boolean)
               .join(" ")}
-            className="relative -my-2.5 -mr-2.5 grid size-11 place-items-center rounded-full hover:bg-canvas"
+            className="relative -my-2.5 -mr-2.5 grid size-11 place-items-center rounded-full hover:bg-neutral-pill"
           >
             <Ellipsis size={17} />
           </button>
         ) : (
-          <Button className="ml-auto bg-[#202324]">
+          <Button className="ml-auto bg-accent">
             <Plus size={16} />
             Add to Trip
           </Button>
@@ -75,7 +75,7 @@ export function TrackEditor(props: Props) {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] max-w-lg overflow-y-auto rounded-t-[2rem] bg-white shadow-xl"
+          className="pop-in safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] max-w-lg overflow-y-auto rounded-t-3xl bg-white shadow-xl"
         >
           {open && (
             <Editor
@@ -421,9 +421,9 @@ function Editor({
     }
   }
   const pill =
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#f3f4f5] px-4 py-2 text-sm font-semibold text-[#191b1c] hover:bg-neutral-200";
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-pill px-4 py-2 text-sm font-semibold text-ink hover:bg-neutral-200";
   const summary = (
-    <div className="grid gap-1 rounded-2xl bg-canvas p-4 text-sm wrap-anywhere">
+    <div className="grid gap-1 rounded-2xl bg-neutral-pill p-4 text-sm wrap-anywhere">
       <strong className="text-lg">{draft.title || draft.flightNumber}</strong>
       {draft.location && draft.location !== draft.title && (
         <span>{draft.location}</span>
@@ -554,7 +554,7 @@ function Editor({
         {steps.length === 1 ? (
           <Dialog.Close
             aria-label="Close"
-            className="grid size-10 place-items-center rounded-full bg-canvas"
+            className="grid size-11 place-items-center rounded-full bg-neutral-pill"
           >
             <X size={19} />
           </Dialog.Close>
@@ -562,7 +562,7 @@ function Editor({
           <button
             disabled={saving || searching}
             aria-label="Back"
-            className="grid size-10 place-items-center rounded-full bg-canvas"
+            className="grid size-11 place-items-center rounded-full bg-neutral-pill"
             onClick={back}
           >
             <ChevronLeft size={20} />
@@ -596,7 +596,7 @@ function Editor({
         {steps.length > 1 && (
           <Dialog.Close
             aria-label="Close"
-            className="grid size-10 place-items-center"
+            className="grid size-11 place-items-center"
           >
             <X size={18} />
           </Dialog.Close>
@@ -695,7 +695,7 @@ function Editor({
                     Activity type
                     <select
                       aria-label="Activity type"
-                      className="w-full bg-transparent text-base text-[#202324] outline-none"
+                      className="w-full bg-transparent text-base text-ink outline-none"
                       value={draft.activityType || "Other"}
                       onChange={(e) => set("activityType", e.target.value)}
                     >
@@ -1010,7 +1010,7 @@ function Editor({
             </p>
           )}
           {latest && (
-            <div className="grid gap-2 rounded-xl bg-canvas p-3 text-sm">
+            <div className="grid gap-2 rounded-xl bg-neutral-pill p-3 text-sm">
               <strong>Latest version</strong>
               <p className="wrap-anywhere">
                 {[
@@ -1071,7 +1071,7 @@ function Editor({
                 </Button>
               )}
               <Button
-                className="flex-1 bg-[#202324]"
+                className="flex-1 bg-accent"
                 type="submit"
                 disabled={
                   saving ||

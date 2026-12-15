@@ -10,9 +10,9 @@ const button = cva(
   {
     variants: {
       variant: {
-        primary: "bg-ink text-white hover:bg-accent",
-        secondary: "bg-surface border border-line hover:bg-mint",
-        icon: "size-11 p-0 bg-surface border border-line hover:bg-mint",
+        primary: "bg-accent text-white hover:bg-[#10499b]",
+        secondary: "bg-neutral-pill text-ink hover:bg-neutral-200",
+        icon: "size-11 p-0 bg-neutral-pill text-ink hover:bg-neutral-200",
       },
     },
     defaultVariants: { variant: "primary" },
@@ -61,7 +61,7 @@ export function Pill({
       className={clsx(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
         tone === "positive"
-          ? "bg-mint text-accent"
+          ? "bg-neutral-pill text-ink"
           : "bg-neutral-pill text-muted",
       )}
     >

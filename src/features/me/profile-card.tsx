@@ -83,12 +83,12 @@ export function ProfileCard({
       <div
         role="img"
         aria-label={profile.avatar + " avatar"}
-        className="grid size-16 shrink-0 place-items-center rounded-full bg-mint text-xl font-bold text-accent"
+        className="grid size-16 shrink-0 place-items-center rounded-full bg-neutral-pill text-xl font-semibold text-ink"
       >
         <Avatar profile={profile} />
       </div>
       <div className="min-w-0 flex-1">
-        <h2 className="text-xl font-bold wrap-anywhere">
+        <h2 className="text-xl font-semibold wrap-anywhere">
           {profile.displayName}
         </h2>
         <p className="text-label text-muted">Signed in</p>

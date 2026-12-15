@@ -11,7 +11,7 @@ export function BottomNavigation() {
   return (
     <nav
       aria-label="Main"
-      className="safe-bottom fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface"
+      className="glass floating-nav fixed inset-x-4 z-10 mx-auto max-w-sm rounded-full"
     >
       <div className="mx-auto flex max-w-sm justify-around py-2">
         {(Object.keys(destinations) as Tab[]).map((name) => {
@@ -21,16 +21,9 @@ export function BottomNavigation() {
               key={name}
               href={name === "Trip" ? "/trips" : "/me"}
               aria-current={active === name ? "page" : undefined}
-              className="flex min-h-12 min-w-24 flex-col items-center gap-1 text-xs font-semibold text-muted aria-current:text-accent"
+              className="flex min-h-12 min-w-24 flex-col items-center gap-1 text-xs font-semibold text-muted aria-[current=page]:text-accent"
             >
-              <span
-                className="rounded-full px-5 py-1"
-                style={
-                  active === name
-                    ? { backgroundColor: "var(--color-mint)" }
-                    : undefined
-                }
-              >
+              <span className="rounded-full px-5 py-1">
                 <Icon size={20} />
               </span>
               {name}
@@ -64,8 +57,8 @@ export function DateSelector({
           className={clsx(
             "flex min-w-14 flex-col items-center rounded-2xl border px-4 py-2",
             day === value
-              ? "bg-ink text-white border-ink"
-              : "bg-surface border-line hover:bg-mint",
+              ? "day-tile text-accent border-transparent"
+              : "day-tile border-transparent",
           )}
         >
           <span className="text-xs uppercase tracking-wide">{label}</span>

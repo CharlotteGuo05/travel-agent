@@ -58,7 +58,7 @@ export function TrackDays({
                 onChange(key);
                 open(false);
               }}
-              className="grid size-14 shrink-0 place-content-center rounded-xl bg-canvas text-sm font-semibold aria-pressed:bg-[#202324] aria-pressed:text-white"
+              className="day-tile grid size-14 shrink-0 place-content-center text-sm font-semibold"
             >
               <span className="text-[10px] font-normal uppercase">
                 {fmt.format(d)}

@@ -7,7 +7,7 @@ import { dateRange, localDay, status, type Trip, type Filter } from "./model";
 
 export function Cover({ trip }: { trip: Trip }) {
   return (
-    <div className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-mint text-3xl text-accent sm:size-20">
+    <div className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-line bg-white text-3xl text-muted sm:size-20">
       {trip.hasImage ? (
         <Image
           alt=""
@@ -41,11 +41,11 @@ export function TripCard({
         sessionStorage.setItem("tripListScroll", String(window.scrollY));
       }}
     >
-      <Card className="flex items-center gap-3 p-3 transition-colors hover:border-accent sm:gap-5 sm:p-5">
+      <Card className="flex items-center gap-3 p-4 transition-colors hover:border-accent sm:gap-5 sm:p-5">
         <Cover trip={trip} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-            <h3 className="text-lg font-bold wrap-anywhere">
+            <h3 className="text-xl font-semibold wrap-anywhere">
               {cityNames(trip)}
               {countryNames(trip) && (
                 <span className="text-sm font-normal text-muted">

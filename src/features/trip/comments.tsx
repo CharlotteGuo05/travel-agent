@@ -115,7 +115,7 @@ export function Comments({ trip }: { trip: Trip }) {
       onClick={desktop ? () => toggle(!open) : undefined}
       aria-expanded={open}
       aria-label={"Comments" + (count ? ", " + count + " unresolved" : "")}
-      className="relative grid size-10 place-items-center rounded-full bg-canvas aria-expanded:bg-mint"
+      className="glass relative grid size-11 place-items-center rounded-full aria-expanded:text-accent"
     >
       <MessageCircle size={18} />
       {!!count && (
@@ -171,7 +171,7 @@ export function Comments({ trip }: { trip: Trip }) {
                 <button
                   aria-pressed={resolved}
                   disabled={busy || !t.manage}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-canvas px-3 text-xs font-semibold text-muted enabled:hover:ring-1 enabled:hover:ring-accent aria-pressed:bg-mint aria-pressed:text-accent"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full bg-neutral-pill px-3 text-xs font-semibold text-muted enabled:hover:ring-1 enabled:hover:ring-accent aria-pressed:bg-mint aria-pressed:text-accent"
                   onClick={() =>
                     refresh(resolved ? "reopen" : "resolved", t.id)
                   }
@@ -237,7 +237,7 @@ export function Comments({ trip }: { trip: Trip }) {
             <h2 className="text-xl font-semibold">Comments</h2>
             <button
               aria-label="Close"
-              className="rounded-full bg-canvas p-2"
+              className="grid size-11 place-items-center rounded-full bg-neutral-pill"
               onClick={() => toggle(false)}
             >
               <X size={18} />

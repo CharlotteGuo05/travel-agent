@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
+import { WeatherRows } from "./weather-rows";
 import { timelineForDay, timelineRows } from "./timeline";
 import { TrackPreview, FlightTimes } from "./track-preview";
 import { TrackEditor } from "./track-editor";
@@ -31,6 +32,7 @@ const fmt = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Date(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 
 function Days({
+  cities,
   changed,
   tripId,
   zone,
@@ -43,6 +45,7 @@ function Days({
   select,
   tracks,
 }: {
+  cities: Destination[];
   start: string;
   end: string;
   selected: string;
@@ -85,10 +88,12 @@ function Days({
   }, [selected, start, end]);
   return (
     <>
-      <h2 className="mt-5 text-lg font-semibold">Your itinerary</h2>
+      <h2 className="mt-6 text-xl leading-[26px] font-semibold">
+        Your itinerary
+      </h2>
       {(editable || tracks.length > 0) && (
         <div className="mt-4 flex items-center gap-2">
-          <label className="relative grid size-10 place-items-center rounded-full bg-canvas focus-within:ring-2">
+          <label className="relative grid size-11 place-items-center rounded-full bg-neutral-pill focus-within:ring-2">
             <SlidersHorizontal size={16} />
             <select
               aria-label="Filter by booking status"
@@ -128,7 +133,7 @@ function Days({
               aria-pressed={day === selected}
               aria-label={fmt(day, { dateStyle: "full" })}
               onClick={() => select(day)}
-              className="grid size-12 shrink-0 place-content-center rounded-lg bg-canvas text-sm font-semibold aria-pressed:bg-[#202324] aria-pressed:text-white"
+              className="day-tile grid size-12 shrink-0 place-content-center text-base font-semibold"
             >
               <span className="text-[10px] font-normal uppercase">
                 {fmt(day, { weekday: "short" })}
@@ -138,6 +143,7 @@ function Days({
           );
         })}
       </div>
+      <WeatherRows cities={cities} date={selected} />
       <h3 className="mt-6 font-semibold">
         {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
       </h3>
@@ -168,11 +174,8 @@ function Days({
                     </span>
                   </div>
                   <span className="relative flex min-w-0 items-center gap-2 border-l border-line pl-4 text-sm text-muted">
-                    <span className="absolute -left-1 size-2 rounded-full bg-[#145CC5]" />
-                    <PlaneLanding
-                      size={17}
-                      className="shrink-0 text-[#145CC5]"
-                    />
+                    <span className="absolute -left-1 size-2 rounded-full bg-accent" />
+                    <PlaneLanding size={17} className="shrink-0 text-accent" />
                     Arrival · {t.flightNumber || t.title}
                   </span>
                   <TrackPreview tripId={tripId} track={t} event={event} />
@@ -216,7 +219,7 @@ function Days({
                         {t.endTime}
                       </time>
                       {delta !== 0 && (
-                        <sup className="text-[10px] text-[#145CC5]">
+                        <sup className="text-[10px] text-accent">
                           {delta > 0 ? "+" : ""}
                           {delta}
                         </sup>
@@ -230,15 +233,15 @@ function Days({
                 <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
                   {paired && (
                     <>
-                      <span className="absolute top-6 bottom-10 -left-px w-px bg-[#145CC5]" />
-                      <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-[#145CC5]" />
+                      <span className="absolute top-6 bottom-10 -left-px w-px bg-accent" />
+                      <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-accent" />
                     </>
                   )}
-                  <span className="absolute top-5 -left-1 size-2 rounded-full bg-[#145CC5]" />
-                  <div className="relative rounded-2xl border border-[#E5E5E5] bg-white p-4 shadow-card">
+                  <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
+                  <div className="relative rounded-2xl border border-line bg-white p-4 shadow-card">
                     <TrackPreview tripId={tripId} track={t} event={event} />
-                    <div className="flex items-center gap-2 text-xs text-muted capitalize">
-                      <Icon size={17} className="shrink-0 text-[#145CC5]" />
+                    <div className="flex items-center gap-2 text-label text-muted capitalize">
+                      <Icon size={17} className="shrink-0 text-accent" />
                       <span className="font-medium">
                         {airport ? "Flight" : label}
                       </span>
@@ -246,8 +249,8 @@ function Days({
                         className={
                           "ml-auto rounded-full px-2 py-1 " +
                           (t.status === "booked"
-                            ? "bg-mint text-accent"
-                            : "bg-canvas")
+                            ? "bg-emerald-50 text-emerald-800"
+                            : "bg-neutral-pill text-muted")
                         }
                       >
                         {t.status}
@@ -268,7 +271,7 @@ function Days({
                       <FlightTimes track={t} />
                     )}
                     {!airport && t.location && t.location !== t.title && (
-                      <p className="mt-1 text-xs text-muted wrap-anywhere">
+                      <p className="mt-1 text-label text-muted wrap-anywhere">
                         {t.location}
                       </p>
                     )}
@@ -407,8 +410,11 @@ export function TripHeader({
   if (!cities.length || extra) rows.push(undefined);
   return (
     <>
-      <header className="mb-2 flex h-10 items-center justify-end gap-3 pl-12">
-        <span role="status" className="text-xs text-muted">
+      <header className="absolute top-3 right-3 z-10 flex items-center justify-end gap-2">
+        <span
+          role="status"
+          className="rounded-full bg-white px-2 py-1 text-label text-muted empty:hidden"
+        >
           {pending ? "Saving…" : problem ? "Not saved" : ""}
         </span>
         {initial.id && <Comments trip={displayed} />}
@@ -426,7 +432,7 @@ export function TripHeader({
           </button>
         </p>
       )}
-      <div className="mt-5 flex items-start justify-between gap-2">
+      <div className="mt-5 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <h1 className="sr-only">
             {cities.map((c) => c.city).join(" → ") || trip.city || "New Trip"}
@@ -448,7 +454,7 @@ export function TripHeader({
                     }}
                   />
                 ) : (
-                  <p className="text-xl font-semibold">
+                  <p className="text-[28px] leading-[34px] font-semibold">
                     {city
                       ? city.city + ", " + city.country
                       : legacy || "Untitled Trip"}
@@ -457,7 +463,7 @@ export function TripHeader({
               </div>
               {owned && i > 0 && city && (
                 <button
-                  className="p-2"
+                  className="grid size-11 place-items-center"
                   aria-label={"Move city " + (i + 1) + " up"}
                   onClick={() => {
                     const changed = [...cities];
@@ -471,7 +477,7 @@ export function TripHeader({
               )}
               {owned && (cities.length > 1 || (!city && extra)) && (
                 <button
-                  className="p-2"
+                  className="grid size-11 place-items-center"
                   aria-label={"Remove city " + (i + 1)}
                   onClick={() =>
                     city
@@ -486,24 +492,24 @@ export function TripHeader({
           ))}
           {owned && cities.length > 0 && !extra && (
             <button
-              className="pb-1 text-xs text-muted hover:underline"
+              className="min-h-11 text-label text-accent hover:underline"
               onClick={() => setExtra(true)}
             >
               more
             </button>
           )}
         </div>
-        <span className="mt-1 shrink-0 rounded-full bg-[#d9fcfa] px-3 py-2 text-xs font-semibold">
+        <span className="mt-1 shrink-0 rounded-full bg-neutral-pill px-3 py-2 text-xs font-semibold">
           {status(trip, today)}
         </span>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted">
         <div className="flex items-center gap-1">
           <CalendarDays size={14} />
           {[start, end].map((day, i) => (
             <label
               key={i}
-              className="relative inline-flex min-h-9 items-center focus-within:ring-2"
+              className="relative inline-flex min-h-11 items-center focus-within:ring-2"
             >
               {i ? " – " : ""}
               {i && start.slice(0, 7) === end.slice(0, 7)
@@ -565,6 +571,7 @@ export function TripHeader({
         </details>
       </div>
       <Days
+        cities={cities}
         changed={(day, tracks) => {
           const next = { ...current.current, id: initial.id, tracks };
           current.current = next;

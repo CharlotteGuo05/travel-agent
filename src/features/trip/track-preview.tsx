@@ -27,7 +27,7 @@ function Attachment({
           style={{ backgroundImage: 'url("' + file.data + '")' }}
         />
       )}
-      <div className="flex items-center gap-3 text-sm text-[#145CC5]">
+      <div className="flex items-center gap-3 text-sm text-accent">
         {pdf && (
           <a
             href={pdf}
@@ -87,7 +87,7 @@ function PrivateDetails({ path }: { path: string }) {
       <p role="alert">
         Could not load booking details.{" "}
         <button
-          className="text-[#145CC5] underline"
+          className="text-accent underline"
           onClick={() => {
             setFailed(false);
             setRetry(retry + 1);
@@ -119,7 +119,7 @@ function PrivateDetails({ path }: { path: string }) {
           href={data.link}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#145CC5] text-sm font-semibold text-white"
+          className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent text-sm font-semibold text-white"
         >
           Open link <ArrowUpRight size={17} />
         </a>
@@ -143,7 +143,7 @@ export function FlightTimes({ track: t }: { track: Track }) {
       {t.departure} {t.time} → {t.arrival} {t.endTime}
       {days !== 0 && (
         <>
-          <sup className="ml-1 font-medium text-[#145CC5]">
+          <sup className="ml-1 font-medium text-accent">
             {days > 0 ? "+" : ""}
             {days}
           </sup>
@@ -173,8 +173,8 @@ export function TrackPreview({
         className="absolute inset-0 cursor-pointer rounded-2xl hover:bg-black/[.025] focus-visible:ring-2 focus-visible:ring-accent"
       />
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 grid max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-3xl border border-white/80 bg-white/95 p-5 shadow-xl backdrop-blur-xl">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/30" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 grid max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto glass pop-in rounded-3xl p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="mb-1 text-xs text-muted capitalize">
@@ -216,14 +216,14 @@ export function TrackPreview({
             </div>
             <Dialog.Close
               aria-label="Close"
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-white/80 bg-white/70 shadow-sm"
+              className="grid size-11 shrink-0 place-items-center glass rounded-full"
             >
               <X size={18} />
             </Dialog.Close>
           </div>
           {t.location && (
             <a
-              className="text-sm text-[#145CC5] wrap-anywhere"
+              className="text-sm text-accent wrap-anywhere"
               href={
                 "https://www.google.com/maps/search/?api=1&query=" +
                 encodeURIComponent(t.location) +

@@ -78,13 +78,11 @@ export function CityDropdown({
         aria-activedescendant={
           open && options[active] ? id + "-" + active : undefined
         }
-        className="min-h-9 w-full truncate bg-transparent text-xl font-semibold placeholder:text-muted focus:outline-none focus:border-b focus:border-accent"
+        className="min-h-11 w-full truncate rounded-lg bg-white text-[28px] leading-[34px] tracking-tight font-semibold placeholder:text-muted focus:ring-2 focus:ring-accent"
         required
         autoComplete="off"
         placeholder="City"
-        value={
-          open ? text : city ? city.city + ", " + city.country : (legacy ?? "")
-        }
+        value={open ? text : city ? city.city : (legacy ?? "")}
         onFocus={(e) => {
           e.target.select();
           show();
@@ -140,7 +138,7 @@ export function CityDropdown({
                 key={item.cityId}
                 id={id + "-" + i}
                 aria-selected={active === i}
-                className="cursor-pointer rounded-lg p-2 hover:bg-canvas aria-selected:bg-mint"
+                className="min-h-11 cursor-pointer rounded-lg p-2 hover:bg-canvas aria-selected:bg-mint"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(item)}
               >

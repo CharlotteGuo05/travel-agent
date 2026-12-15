@@ -101,7 +101,9 @@ export function Account({ resume = false }: { resume?: boolean }) {
   }
   return (
     <div className="mx-auto grid max-w-md gap-4">
-      <h1 className="text-2xl font-bold tracking-tight">Me</h1>
+      <h1 className="text-[28px] leading-[34px] font-semibold tracking-tight">
+        Me
+      </h1>
       <Card className="p-5">
         {state === "checking" && <p>Checking session…</p>}
         {state === "offline" && (
@@ -167,7 +169,7 @@ export function Account({ resume = false }: { resume?: boolean }) {
               Keep this in a password manager. Lost UserIDs can’t be recovered
               after signing out everywhere.
             </p>
-            <div className="flex items-center gap-2 rounded-xl bg-canvas px-3 py-1">
+            <div className="flex items-center gap-2 rounded-xl bg-neutral-pill px-3 py-1">
               <code className="min-w-0 flex-1 select-all text-sm wrap-anywhere">
                 {visible || "••••••••••••"}
               </code>
