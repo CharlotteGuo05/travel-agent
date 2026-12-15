@@ -30,25 +30,3 @@ returning u.display_name,u.avatar_path`,
   );
   return user ? publicProfile(user) : undefined;
 }
-
-export async function listMyTrips(hash: Buffer) {
-  const {
-    rows: [account],
-  } = await database().query(
-    `select coalesce(json_agg(summary order by summary."startDate",summary.id)
-filter (where summary.id is not null),'[]') as trips
-from travel.sessions s
-left join lateral (
-  select t.id,t.city,t.country,t.start_date::text as "startDate",
-         t.end_date::text as "endDate",t.owner_id=s.user_id as owned
-  from travel.trips t
-  where t.owner_id=s.user_id or exists (
-    select 1 from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id
-  )
-) summary on true
-where s.token_hash=$1 and s.revoked_at is null and s.expires_at>now()
-group by s.user_id`,
-    [hash],
-  );
-  return account;
-}

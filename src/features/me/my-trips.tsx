@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Luggage, Users } from "lucide-react";
 import { Button, Card } from "../../components/ui/primitives";
@@ -68,10 +69,15 @@ export function MyTrips() {
                   <ul>
                     {items.map((t) => (
                       <li key={t.id} className="mt-3 pl-6.5 wrap-anywhere">
-                        {t.city}, {t.country}
-                        <p className="text-label text-muted">
-                          {t.startDate} – {t.endDate}
-                        </p>
+                        <Link
+                          className="block hover:underline"
+                          href={`/trips/${t.id}?from=me`}
+                        >
+                          {t.city}, {t.country}
+                          <p className="text-label text-muted">
+                            {t.startDate} – {t.endDate}
+                          </p>
+                        </Link>
                       </li>
                     ))}
                   </ul>

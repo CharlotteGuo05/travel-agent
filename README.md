@@ -1,6 +1,6 @@
 # Travel Agent
 
-A mobile-first web app for planning trips with friends. Trip opens an empty list. Sign in through Me with a real local account. Creating and loading Trips will follow separately.
+A mobile-first web app for planning trips with friends. Create a Trip, choose a cover and browse your upcoming and past Trips. Sign in through Me with a real local account.
 
 ## Run locally
 
@@ -27,7 +27,7 @@ Open [localhost:3000](http://localhost:3000) and choose **Me → Create UserID**
 - The first run generates a private, gitignored `.env.local`, starts PostgreSQL 17 on loopback port 54329 and applies pending migrations. Keep this file with your local database. Existing custom configurations are never overwritten. Local Docker uses the development database owner. Never reuse that connection in production.
 - `npm run db:stop` stops the container. The named volume and accounts persist. Rerun `npm run db:up` to resume. Only run this helper against your own local Docker daemon.
 - Local sign-in expects exactly `http://localhost:3000`. A different port requires changing APP_ORIGIN and restarting Next.js. Plain HTTP over a LAN is unsupported.
-- For a hosted deployment configure a trusted server-side DATABASE_URL, the exact HTTPS APP_ORIGIN and a persistent USER_ID_KEY (32 random bytes encoded as 64 hex digits). Never expose these through NEXT_PUBLIC variables. Use a separate key and database per environment. Apply both migrations before enabling auth.
+- For a hosted deployment configure a trusted server-side DATABASE_URL, the exact HTTPS APP_ORIGIN and a persistent USER_ID_KEY (32 random bytes encoded as 64 hex digits). Never expose these through NEXT_PUBLIC variables. Use a separate key and database per environment. Apply all migrations in order before starting the app.
 - The independent session cookie lasts 30 days, renewed on use. The session table stores a digest. Private UserIDs are encrypted for owner retrieval. Rate limits use shared PostgreSQL counters (10 creations and 20 login attempts per minute per source). Outside Vercel, clients share the local bucket.
 
 ## Verify a change
@@ -58,4 +58,12 @@ See [database notes](supabase/README.md) for access rules, migration boundaries 
 
 Go to [Me](http://localhost:3000/me) to edit your display name and choose initials, a travel icon or a single emoji. Changes follow your account across devices. Only the active session can update its own profile. Display names are visible to companions, so keep credentials out of them.
 
-The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Trip creation and invitations are separate features.
+The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Invitations are a separate feature.
+
+## Trip List
+
+Run `npm run db:up` after pulling changes to apply the cover migration to an existing local database. No new keys are needed. Visit [Trips](http://localhost:3000/trips), choose **New Trip**, and check the time zone. It starts with the browser zone, which may differ from your destination.
+
+- Covers accept one emoji or a JPEG, PNG or WebP under 4 MB. The server strips metadata and stores a scaled WebP (up to 800 px and 512 KiB) in PostgreSQL. Only owners and members may fetch it. No original upload is retained.
+- Day counts and filter boundaries use the destination calendar. A one-month filter from January 31 ends on the last day of February. Active Trips always remain visible. Past Trips appear under All trips.
+- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. This first detail view only displays the summary and selected date. Editing and deleting Trips are planned separately.

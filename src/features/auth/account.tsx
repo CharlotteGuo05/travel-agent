@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Copy, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Button, Card } from "../../components/ui/primitives";
@@ -7,7 +9,8 @@ import { ProfileCard } from "../me/profile-card";
 import { MyTrips } from "../me/my-trips";
 import type { Profile } from "../me/profile";
 type AccountState = "checking" | "guest" | "member" | "offline";
-export function Account() {
+export function Account({ resume = false }: { resume?: boolean }) {
+  const router = useRouter();
   const [state, setState] = useState<AccountState>("checking");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [input, setInput] = useState("");
@@ -81,6 +84,7 @@ export function Account() {
         setMessage(data.error);
         return;
       }
+      if (resume && action === "login") router.replace("/trips?create=1");
       setInput("");
       setState(action === "logout" ? "guest" : "member");
       if (action === "create" || action === "login")
@@ -196,6 +200,11 @@ export function Account() {
       </Card>
       {state === "member" && (
         <>
+          {resume && (
+            <Button asChild>
+              <Link href="/trips?create=1">Continue to Create Trip</Link>
+            </Button>
+          )}
           <MyTrips />
           <Button
             disabled={busy}

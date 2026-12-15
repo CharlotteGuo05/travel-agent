@@ -19,7 +19,7 @@ export function BottomNavigation() {
           return (
             <Link
               key={name}
-              href={name === "Trip" ? "/" : "/me"}
+              href={name === "Trip" ? "/trips" : "/me"}
               aria-current={active === name ? "page" : undefined}
               className="flex min-h-12 min-w-24 flex-col items-center gap-1 text-xs font-semibold text-muted aria-current:text-accent"
             >
