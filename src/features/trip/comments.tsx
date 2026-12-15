@@ -114,7 +114,7 @@ export function Comments({ trip }: { trip: Trip }) {
       type="button"
       onClick={desktop ? () => toggle(!open) : undefined}
       aria-expanded={open}
-      aria-label={"Comments" + (count ? ", " + count + " open" : "")}
+      aria-label={"Comments" + (count ? ", " + count + " unresolved" : "")}
       className="relative grid size-10 place-items-center rounded-full bg-canvas aria-expanded:bg-mint"
     >
       <MessageCircle size={18} />
@@ -135,7 +135,7 @@ export function Comments({ trip }: { trip: Trip }) {
   const content = (
     <>
       <div className="flex gap-2">
-        {["Open", "Resolved"].map((label, i) => (
+        {["Unresolved", "Resolved"].map((label, i) => (
           <Button
             key={label}
             aria-pressed={resolved === !!i}
@@ -155,7 +155,7 @@ export function Comments({ trip }: { trip: Trip }) {
       {!resolved && composer("new")}
       {threads?.length === 0 && (
         <p className="my-5 text-sm text-muted">
-          {resolved ? "No resolved comments." : "No open comments."}
+          {resolved ? "No resolved comments." : "No unresolved comments."}
         </p>
       )}
       {threads?.map((t) => {
@@ -165,24 +165,15 @@ export function Comments({ trip }: { trip: Trip }) {
             className="mt-4 border-t border-line py-4 text-sm"
           >
             <div className="mb-2 flex items-center justify-end gap-2">
-              {t.manage ? (
-                <button
-                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-mint px-3 text-xs font-semibold text-accent hover:bg-accent hover:text-white"
-                  disabled={busy}
-                  onClick={() =>
-                    refresh(resolved ? "reopen" : "resolved", t.id)
-                  }
-                >
-                  {!resolved && <Check size={14} />}
-                  {resolved ? "Reopen" : "Resolved"}
-                </button>
-              ) : (
-                resolved && (
-                  <span className="rounded-full bg-mint px-3 py-1 text-xs">
-                    Resolved
-                  </span>
-                )
-              )}
+              <button
+                aria-pressed={resolved}
+                disabled={busy || !t.manage}
+                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-canvas px-3 text-xs font-semibold text-muted enabled:hover:ring-1 enabled:hover:ring-accent aria-pressed:bg-mint aria-pressed:text-accent"
+                onClick={() => refresh(resolved ? "reopen" : "resolved", t.id)}
+              >
+                {resolved && <Check size={14} />}
+                {resolved ? "Resolved" : "Unresolved"}
+              </button>
             </div>
             <Message note={t} />
             <details className="mt-3">

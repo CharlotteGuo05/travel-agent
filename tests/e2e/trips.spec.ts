@@ -107,21 +107,26 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await expect(panel.getByText("Before lunch")).toBeVisible();
   await panel
     .getByRole("article")
-    .getByRole("button", { name: "Resolved" })
+    .getByRole("button", { name: "Unresolved", exact: true })
     .click();
-  await expect(panel.getByText("No open comments.")).toBeVisible();
+  await expect(panel.getByText("No unresolved comments.")).toBeVisible();
   await panel.getByRole("button", { name: "Resolved", exact: true }).click();
   await expect(panel.getByText("Visit the park?")).toBeVisible();
-  await panel.getByRole("button", { name: "Reopen" }).click();
+  await panel
+    .getByRole("article")
+    .getByRole("button", { name: "Resolved", exact: true })
+    .click();
   await expect(panel.getByText("No resolved comments.")).toBeVisible();
-  await panel.getByRole("button", { name: "Open", exact: true }).click();
+  await panel.getByRole("button", { name: "Unresolved", exact: true }).click();
   await expect(
-    panel.getByRole("article").getByRole("button", { name: "Resolved" }),
+    panel
+      .getByRole("article")
+      .getByRole("button", { name: "Unresolved", exact: true }),
   ).toBeVisible();
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(days.last()).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("button", { name: "Comments, 1 open" }),
+    page.getByRole("button", { name: "Comments, 1 unresolved" }),
   ).toBeVisible();
   await expect(page.getByText("1 night", { exact: true })).toBeVisible();
   await expect(

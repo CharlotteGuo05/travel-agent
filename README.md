@@ -75,7 +75,7 @@ Run `npm run db:up` after pulling changes to apply the cover, destination, draft
 
 Click a day to update the selected date in the URL. Reload or copy the member link to open that day. Invalid dates fall back to the closest Trip day to today at the first destination. The header autosaves in place. Date edits must include both dates of every Trip Track.
 
-Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Members can comment and reply. Authors, editors and owners can click Resolved to move a thread and its replies to Resolved, then Reopen to return it to Open. No Trip Track changes are involved.
+Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Members can comment and reply. Authors, editors and owners can toggle the status pill between Unresolved and Resolved. Replies stay with the comment. No Trip Track changes are involved.
 
 The gallery reads ordinary photos from existing Trip Track attachments, sorted by itinerary order. An attachment with only_me visibility is available only to its uploader while they still have access to the Trip. The server checks membership again for each image. Cover uploads continue to use the local database without extra configuration.
 
