@@ -32,6 +32,26 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await expect(cover).toHaveValue("B");
   await page.reload();
   await expect(cover).toHaveValue("B");
+  const [picker] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    cover.dblclick(),
+  ]);
+  await picker.setFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: await sharp({
+      create: { width: 50, height: 20, channels: 3, background: "green" },
+    })
+      .png()
+      .toBuffer(),
+  });
+  await expect(page.getByAltText("Trip cover")).toBeVisible();
+  await expect(page.getByText("Saving…")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByAltText("Trip cover")).toBeVisible();
+  await cover.hover();
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.getByAltText("Trip cover")).toHaveCount(0);
   await city.first().fill("Osaka");
   await page
     .getByRole("option", { name: /^Osaka/ })

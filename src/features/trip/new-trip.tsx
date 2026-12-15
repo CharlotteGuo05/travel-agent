@@ -87,6 +87,7 @@ export function TripHeader({
   });
   const current = useRef(trip);
   const id = useRef(initial.id);
+  const uploaded = useRef<File | undefined>(undefined);
   const queue = useRef(Promise.resolve());
   const revision = useRef(0);
   const [pending, setPending] = useState(false);
@@ -132,7 +133,8 @@ export function TripHeader({
         form.set("startDate", next.startDate);
         form.set("endDate", next.endDate);
         form.set("emoji", next.emoji);
-        if (next.photo) form.set("image", next.photo);
+        if (next.photo && uploaded.current !== next.photo)
+          form.set("image", next.photo);
         else if (next.hasImage) form.set("keepImage", "1");
         const response = await fetch(
           id.current ? "/api/trips/" + id.current : "/api/trips",
@@ -150,6 +152,7 @@ export function TripHeader({
               "/trips/" + data.id + location.search,
             );
         }
+        uploaded.current = next.photo;
         saved({ ...next, id: id.current });
       } catch (e) {
         if (ticket === revision.current)
