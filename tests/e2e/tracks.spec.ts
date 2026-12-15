@@ -99,6 +99,21 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     dialog.getByRole("button", { name: "Add to Trip" }).click();
   const days = (label: string) =>
     dialog.getByRole("group", { name: label, exact: true });
+  async function chooseTime(name: string, hour: string) {
+    await field(name).click();
+    const picker = page.getByRole("dialog", { name, exact: true });
+    for (const [group, value] of [
+      ["Hour", hour],
+      ["Minute", "00"],
+    ]) {
+      await picker
+        .getByRole("group", { name: group })
+        .getByRole("button", { name: value, exact: true })
+        .click();
+    }
+    await picker.getByRole("button", { name: "Done" }).click();
+    await expect(field(name)).toHaveText(hour + ":00");
+  }
   const dateSelected = async (label: string) =>
     expect(
       days(label).getByRole("button", { name: "2027-04-02" }),
@@ -198,18 +213,29 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
           .click();
         await click("Booked");
         await dateSelected("Date");
-        await field("Reservation time").fill("19:00");
+        await days("Date")
+          .getByRole("button", { name: "Select another day" })
+          .click();
+        const calendar = page.getByRole("dialog", {
+          name: "Date",
+          exact: true,
+        });
+        await expect(
+          calendar.getByRole("button", { name: "2027-04-06" }),
+        ).toBeDisabled();
+        await calendar.getByRole("button", { name: "2027-04-02" }).click();
+        await chooseTime("Reservation time", "19");
         await expect(field("End time")).toHaveCount(0);
       } else {
         await field("Location").fill("Example Hotel");
         await click("Continue");
         await click("Pending");
         await dateSelected("Check-in date");
-        await field("Check-in time").fill("15:00");
+        await chooseTime("Check-in time", "15");
         await days("Check-out date")
           .getByRole("button", { name: "2027-04-04" })
           .click();
-        await field("Check-out time").fill("11:00");
+        await chooseTime("Check-out time", "11");
       }
       await expect(
         dialog.getByRole("combobox", { name: /time zone/i }),

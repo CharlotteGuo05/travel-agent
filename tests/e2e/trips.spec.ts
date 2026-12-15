@@ -24,8 +24,8 @@ test("create from guest, persist, open day one, filter and protect cover", async
   const today = await page.evaluate(() =>
     new Date().toLocaleDateString("sv-SE"),
   );
-  await expect(page.getByLabel("Start date")).toHaveValue(today);
-  await expect(page.getByLabel("End date")).toHaveValue(today);
+  await expect(page.getByLabel("Start date")).toHaveAttribute("value", today);
+  await expect(page.getByLabel("End date")).toHaveAttribute("value", today);
   const cover = page.getByLabel("Cover emoji or capital letter");
   await cover.fill("b");
   await expect(page).toHaveURL(/trips\/[a-f0-9-]{36}/);
@@ -68,15 +68,21 @@ test("create from guest, persist, open day one, filter and protect cover", async
     .getByRole("option", { name: /^Seoul/ })
     .first()
     .click();
-  await page.getByLabel("Start date").fill("2090-04-02");
-  await page.getByLabel("End date").fill("2090-04-04");
+  await page.getByLabel("Start date").click();
+  await page.getByRole("button", { name: "Choose month and year" }).click();
+  await page.getByLabel("Year", { exact: true }).fill("2090");
+  await page.getByRole("button", { name: "April", exact: true }).click();
+  await page.getByRole("button", { name: "2090-04-02", exact: true }).click();
+  await page.getByLabel("End date").click();
+  await page.getByRole("button", { name: "2090-04-04", exact: true }).click();
   const days = page
     .getByRole("group", { name: "Trip days" })
     .getByRole("button");
   await expect(days).toHaveCount(3);
   await days.last().click();
   await expect(days.last()).toHaveAttribute("aria-pressed", "true");
-  await page.getByLabel("End date").fill("2090-04-03");
+  await page.getByLabel("End date").click();
+  await page.getByRole("button", { name: "2090-04-03", exact: true }).click();
   await expect(days).toHaveCount(2);
   await cover.fill("🌸");
   await expect(page.getByText("Saving…")).toHaveCount(0);

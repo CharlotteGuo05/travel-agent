@@ -1,3 +1,4 @@
+import { TimePicker } from "../../components/ui/pickers";
 import { useRef, useState, useEffect } from "react";
 import {
   Ellipsis,
@@ -153,7 +154,7 @@ function Editor({
   const [fallback, warn] = useState(false);
   const lookup = useRef(0);
   const input =
-    "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal";
+    "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-transparent px-3 py-2 text-base font-normal";
   const [steps, setSteps] = useState<Step[]>(track ? ["review"] : ["options"]);
   const step = steps[steps.length - 1];
   const quick = simple && !base && !steps.includes("review");
@@ -322,6 +323,15 @@ function Editor({
           error={errors[key]}
         />
       );
+    if (type === "time")
+      return (
+        <TimePicker
+          label={label}
+          value={draft[key]}
+          onChange={(time) => set(key, time)}
+          error={errors[key]}
+        />
+      );
     const props = {
       className: input,
       value: draft[key],
@@ -351,12 +361,7 @@ function Editor({
         ) : type === "textarea" ? (
           <textarea {...props} rows={2} />
         ) : (
-          <input
-            {...props}
-            type={type}
-            min={type === "date" ? first : undefined}
-            max={type === "date" ? last : undefined}
-          />
+          <input {...props} type={type} />
         )}
         {errors[key] && (
           <span role="alert" className="text-xs text-red-800">

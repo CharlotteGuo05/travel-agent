@@ -47,7 +47,7 @@ export function Hero({
   return (
     <>
       <div className="group relative grid min-h-0 place-items-center overflow-hidden sky-cover text-6xl">
-        {src ? (
+        {typing ? null : src ? (
           <Image
             unoptimized
             fill
@@ -68,7 +68,7 @@ export function Hero({
               className={
                 "absolute inset-0 size-full touch-manipulation cursor-text text-center text-6xl outline-none " +
                 (typing
-                  ? "bg-white text-ink ring-inset ring-2 ring-accent"
+                  ? "bg-transparent text-ink ring-inset ring-2 ring-accent"
                   : "opacity-0")
               }
               value={typing ? value : emoji}

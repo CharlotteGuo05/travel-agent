@@ -1,3 +1,4 @@
+import { DatePicker } from "../../components/ui/pickers";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
 import { WeatherRows } from "./weather-rows";
@@ -507,13 +508,10 @@ export function TripHeader({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted">
           <div className="flex items-center gap-1">
             <CalendarDays size={14} />
-            {[start, end].map((day, i) => (
-              <label
-                key={i}
-                className="relative inline-flex min-h-11 items-center focus-within:ring-2"
-              >
-                {i ? " – " : ""}
-                {i && start.slice(0, 7) === end.slice(0, 7)
+            {[start, end].map((day, i) => {
+              const label = i ? "End date" : "Start date";
+              const text =
+                i && start.slice(0, 7) === end.slice(0, 7)
                   ? Number(day.slice(-2)) + ", " + day.slice(0, 4)
                   : fmt(day, {
                       month: "short",
@@ -522,36 +520,49 @@ export function TripHeader({
                         i || start.slice(0, 4) !== end.slice(0, 4)
                           ? "numeric"
                           : undefined,
-                    })}
-                {owned && (
-                  <input
-                    aria-label={i ? "End date" : "Start date"}
-                    type="date"
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    value={day}
-                    onClick={(e) => e.currentTarget.showPicker?.()}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (!validDate(val)) return;
-                      setChoice(
-                        selected >= (i ? start : val) &&
-                          selected <= (i ? val : end)
-                          ? selected
-                          : val,
-                      );
-                      update(
-                        i
-                          ? {
-                              endDate: val,
-                              startDate: val < start ? val : start,
-                            }
-                          : { startDate: val, endDate: val > end ? val : end },
-                      );
-                    }}
-                  />
-                )}
-              </label>
-            ))}
+                    });
+              return (
+                <span key={i} className="inline-flex min-h-11 items-center">
+                  {i ? " – " : ""}
+                  {owned ? (
+                    <DatePicker
+                      label={label}
+                      value={day}
+                      onChange={(val) => {
+                        setChoice(
+                          selected >= (i ? start : val) &&
+                            selected <= (i ? val : end)
+                            ? selected
+                            : val,
+                        );
+                        update(
+                          i
+                            ? {
+                                endDate: val,
+                                startDate: val < start ? val : start,
+                              }
+                            : {
+                                startDate: val,
+                                endDate: val > end ? val : end,
+                              },
+                        );
+                      }}
+                    >
+                      <button
+                        type="button"
+                        aria-label={label}
+                        value={day}
+                        className="min-h-11 rounded-xl px-1 hover:bg-neutral-pill"
+                      >
+                        {text}
+                      </button>
+                    </DatePicker>
+                  ) : (
+                    text
+                  )}
+                </span>
+              );
+            })}
           </div>
           <span>
             {nights} {nights === 1 ? "night" : "nights"}

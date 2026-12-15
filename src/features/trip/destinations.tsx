@@ -78,7 +78,7 @@ export function CityDropdown({
         aria-activedescendant={
           open && options[active] ? id + "-" + active : undefined
         }
-        className="min-h-11 w-full truncate rounded-lg bg-transparent focus:bg-white text-[28px] leading-[34px] tracking-tight font-normal placeholder:text-muted focus:ring-2 focus:ring-accent"
+        className="min-h-11 w-full truncate rounded-lg bg-transparent text-[28px] leading-[34px] tracking-tight font-normal placeholder:text-muted focus:ring-2 focus:ring-accent"
         required
         autoComplete="off"
         placeholder="City"
