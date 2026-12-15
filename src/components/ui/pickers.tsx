@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, Clock3, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "./primitives";
 
 type Field = {
@@ -298,6 +298,7 @@ export function TimePicker({
   onChange,
   error,
 }: Field & { error?: string }) {
+  const errorId = useId();
   return (
     <div className="text-sm font-medium">
       {label}
@@ -307,7 +308,7 @@ export function TimePicker({
           <button
             type="button"
             aria-label={label}
-            aria-invalid={!!error}
+            aria-describedby={error ? errorId : undefined}
             className="mt-1 flex min-h-11 w-full items-center justify-between rounded-xl border border-line px-3 py-2 text-base font-normal tabular-nums"
           >
             {value || <span className="text-muted">Select time</span>}
@@ -326,7 +327,7 @@ export function TimePicker({
         )}
       </Picker>
       {error && (
-        <span role="alert" className="text-xs text-red-800">
+        <span id={errorId} role="alert" className="text-xs text-red-800">
           {error}
         </span>
       )}
