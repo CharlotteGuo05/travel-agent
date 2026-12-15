@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   blankTrack,
+  checkoutDay,
   validateTrack,
   type Fields,
 } from "../../src/features/trip/track";
@@ -51,4 +52,10 @@ test("flights require local times and airport information", () => {
 test("activity categories match the itinerary picker", () => {
   expect(check({ activityType: "Shopping" })).toEqual({});
   expect(check({ activityType: "unknown" })).toHaveProperty("activityType");
+});
+
+test("default checkout uses the next calendar day within the Trip", () => {
+  expect(checkoutDay("2028-02-28", "2028-03-01")).toBe("2028-02-29");
+  expect(checkoutDay("2027-12-31", "2028-01-01")).toBe("2028-01-01");
+  expect(checkoutDay("2027-01-02", "2027-01-02")).toBe("");
 });

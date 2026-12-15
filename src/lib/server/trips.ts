@@ -4,7 +4,7 @@ import { resolveDestinations } from "./places";
 import { discussion } from "./discussion";
 import { photos, galleryPhoto } from "./gallery";
 import { tracks, trackJSON } from "./tracks";
-import { suggestPlaces } from "./google-places";
+import { placeZone, suggestPlaces } from "./google-places";
 import { lookup } from "./flight-import";
 import sharp from "sharp";
 import { database } from "./database";
@@ -148,10 +148,14 @@ export async function tripRequest(
       return result({ error: "Trip unavailable." }, 404);
     if (id && mode === "places") {
       const data = await request.json().catch(() => null);
+      const lookupZone =
+        typeof data?.placeId === "string" &&
+        /^[a-zA-Z0-9_-]{1,1024}$/.test(data.placeId);
       if (
-        typeof data?.input !== "string" ||
-        data.input.trim().length < 2 ||
-        data.input.length > 250
+        !lookupZone &&
+        (typeof data?.input !== "string" ||
+          data.input.trim().length < 2 ||
+          data.input.length > 250)
       )
         return result({ error: "Invalid location." }, 422);
       const access = await database().query(
@@ -159,6 +163,7 @@ export async function tripRequest(
         [hash, id],
       );
       if (!access.rowCount) return result({ error: "Trip unavailable." }, 403);
+      if (lookupZone) return await placeZone(data.placeId);
       return await suggestPlaces(data.input.trim(), data.airport === true);
     }
     if (id && mode === "flight") {

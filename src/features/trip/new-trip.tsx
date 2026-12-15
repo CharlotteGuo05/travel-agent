@@ -182,7 +182,7 @@ function Days({
                     {t.kind === "flight" && t.endTime && (
                       <FlightTimes track={t} />
                     )}
-                    {t.location && (
+                    {t.location && t.location !== t.title && (
                       <p className="mt-1 text-xs text-muted wrap-anywhere">
                         {t.location}
                       </p>

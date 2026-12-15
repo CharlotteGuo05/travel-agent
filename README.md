@@ -96,3 +96,7 @@ For live schedule import set AERODATABOX_RAPIDAPI_KEY on the server with an acti
 Run `npm run db:up` to apply the Trip Track place and activity type migration. Enable Places API (New) on a billing-enabled Google Cloud project. Restrict the server key to that API, set `GOOGLE_PLACES_API_KEY` in `.env.local` and restart Next.js. Set quotas before deployment. Autocomplete requests are billable individually. Only editors and owners can search. The app sends typed location queries to Google after a pause. Manual entry and flight import work without the key.
 
 Select a suggestion to fill an editable location name and a Google Place ID. Editing the location clears the ID. The preview opens Google Maps. Existing reservations stay editable. New activities support Sightseeing, Entertainment, Shopping, Transportation and Other.
+
+Trip Track dates use Trip day buttons and a calendar within the Trip range. Extend the Trip in its header before adding a day outside it. Hotel checkout defaults to the next day where available. Select a restaurant or hotel, choose its booking status, then set local times and add directly. Booking details are optional.
+
+Selecting a Google suggestion makes an additional Place Details request for the IANA time zone, which can incur charges. Manually typed locations and unavailable lookups use the Trip zone. Imported flights use each airport’s own zone. No time zone selection is required.

@@ -70,3 +70,31 @@ export async function suggestPlaces(input: string, airport: boolean) {
     );
   }
 }
+
+export async function placeZone(id: string) {
+  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  if (key)
+    try {
+      const r = await fetch(
+        "https://places.googleapis.com/v1/places/" + encodeURIComponent(id),
+        {
+          headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "timeZone" },
+          redirect: "error",
+          cache: "no-store",
+          signal: AbortSignal.timeout(4000),
+        },
+      );
+      if (r.ok) {
+        const zone = (await r.json()).timeZone?.id;
+        if (typeof zone === "string" && zone) {
+          const timeZone = new Intl.DateTimeFormat("en", {
+            timeZone: zone,
+          }).resolvedOptions().timeZone;
+          return result({ timeZone });
+        }
+      }
+    } catch {
+      /* An unavailable provider should not prevent manual scheduling. */
+    }
+  return result({ timeZone: null });
+}

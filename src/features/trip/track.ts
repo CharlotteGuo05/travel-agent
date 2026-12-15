@@ -46,6 +46,10 @@ function validZone(value: string) {
     return false;
   }
 }
+export function checkoutDay(day: string, last: string) {
+  if (!validDate(day) || day >= last) return "";
+  return new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
+}
 export function validateTrack(values: Fields, start: string, end: string) {
   const errors: Problems = {};
   const flight = values.kind === "flight",

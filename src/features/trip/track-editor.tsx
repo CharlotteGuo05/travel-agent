@@ -12,6 +12,7 @@ import {
   X,
   ArrowUpRight,
 } from "lucide-react";
+import { TrackDays } from "./track-days";
 import { LocationSearch } from "./location-search";
 import { Button } from "../../components/ui/primitives";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -23,6 +24,7 @@ import {
 } from "./booking";
 import {
   activityTypes,
+  checkoutDay,
   blankTrack,
   validateTrack,
   type Fields,
@@ -39,7 +41,6 @@ type Props = {
   track?: Track;
   changed: (day: string, tracks: Track[]) => void;
 };
-const zones = Intl.supportedValuesOf("timeZone");
 
 export function TrackEditor(props: Props) {
   const [open, setOpen] = useState(false);
@@ -141,6 +142,13 @@ function Editor({
   const activity = draft.kind === "activity";
   const flight = draft.kind === "flight",
     hotel = draft.kind === "hotel";
+  const restaurant = draft.kind === "restaurant";
+  const simple = restaurant || hotel;
+  const quick = simple && !base && !steps.includes("review");
+  const finish = quick && step === "time";
+  const [resolving, resolve] = useState(false);
+  const [fallback, warn] = useState(false);
+  const lookup = useRef(0);
   const input =
     "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal";
   const [steps, setSteps] = useState<Step[]>(track ? ["review"] : ["options"]);
@@ -187,14 +195,18 @@ function Editor({
     );
   }
   function back() {
+    lookup.current++;
+    resolve(false);
     setMessage("");
     setErrors({});
     setSteps((prev) => prev.slice(0, -1));
   }
   function start(kind: string) {
+    warn(false);
     setDraft({
       ...blankTrack,
       kind,
+      endDate: kind === "hotel" ? checkoutDay(day, last) : "",
       activityType: kind === "activity" ? "Other" : "",
       date: day,
       timeZone: zone,
@@ -264,17 +276,21 @@ function Editor({
   function correct(issues: Problems) {
     const key = Object.keys(issues)[0];
     const dest =
-      flight && key === "date" && !base
-        ? "date"
-        : ["time", "endTime", "endTimeZone", "timeZone"].includes(key) ||
-            (flight && key === "endDate")
-          ? "time"
-          : "details";
+      simple && ["date", "endDate"].includes(key)
+        ? "time"
+        : flight && key === "date" && !base
+          ? "date"
+          : ["time", "endTime", "endTimeZone", "timeZone"].includes(key) ||
+              (flight && key === "endDate")
+            ? "time"
+            : "details";
     go(dest);
     setErrors(issues);
   }
   function set(key: keyof Fields, value: string) {
     const next = { ...draft, [key]: value };
+    if (key === "date" && hotel && (!next.endDate || next.endDate <= value))
+      next.endDate = checkoutDay(value, last);
     if (key === "kind") {
       next.endTimeZone =
         value === "flight" ? next.endTimeZone || next.timeZone : "";
@@ -290,6 +306,17 @@ function Editor({
     type = "text",
     options?: string[],
   ) {
+    if (key === "date" || key === "endDate")
+      return (
+        <TrackDays
+          label={label}
+          value={draft[key]}
+          first={first}
+          last={last}
+          onChange={(day) => set(key, day)}
+          error={errors[key]}
+        />
+      );
     const props = {
       className: input,
       value: draft[key],
@@ -385,11 +412,6 @@ function Editor({
       setSaving(false);
     }
   }
-  const zoneOptions = [
-    ...new Set(
-      [draft.timeZone, draft.endTimeZone, "UTC", ...zones].filter(Boolean),
-    ),
-  ];
   const pill =
     "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#f3f4f5] px-4 py-2 text-sm font-semibold text-[#191b1c] hover:bg-neutral-200";
   const summary = (
@@ -404,12 +426,11 @@ function Editor({
         </span>
       )}
       <span>
-        {draft.date} {draft.time || "Anytime"} · {draft.timeZone}
+        {draft.date} {draft.time || "Anytime"}
       </span>
       {(draft.endDate || draft.endTime) && (
         <span>
-          {draft.endDate || draft.date} {draft.endTime} ·{" "}
-          {flight ? draft.endTimeZone : draft.timeZone}
+          {draft.endDate || draft.date} {draft.endTime}
         </span>
       )}
     </div>
@@ -420,10 +441,35 @@ function Editor({
       airport={flight}
       value={draft.location}
       onChange={(location, placeId) => {
+        const token = ++lookup.current;
+        warn(false);
+        const useZone = !flight || (!imported && !base);
+        if (placeId && useZone) {
+          resolve(true);
+          fetch("/api/trips/" + tripId + "/places", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ placeId }),
+            signal: AbortSignal.timeout(5500),
+          })
+            .then(async (r) => (r.ok ? (await r.json()).timeZone : null))
+            .catch(() => null)
+            .then((timeZone) => {
+              if (token !== lookup.current) return;
+              if (timeZone)
+                setDraft((prev) =>
+                  prev.placeId === placeId ? { ...prev, timeZone } : prev,
+                );
+              else warn(true);
+              resolve(false);
+            });
+        }
+        if (placeId && quick) go("status");
         setDraft((prev) => ({
           ...prev,
           location,
           placeId,
+          timeZone: useZone ? zone : prev.timeZone,
           title:
             !flight && (!prev.title || prev.title === prev.location)
               ? location
@@ -434,7 +480,20 @@ function Editor({
     />
   );
   function next() {
-    if (searching || saving) return;
+    if (searching || saving || resolving) return;
+    if (finish) {
+      void submit();
+      return;
+    }
+    if (step === "details" && simple) {
+      if (!draft.location.trim() && !draft.title.trim()) {
+        setMessage("Enter a location.");
+        return;
+      }
+      if (!issuesFor(["title", "location", "notes", "bring"]))
+        go(quick ? "status" : "review");
+      return;
+    }
     if (step === "date" && !issuesFor(["date", "location"])) go("number");
     if (step === "number") void search();
     if (
@@ -457,7 +516,14 @@ function Editor({
       go(base || steps.includes("review") ? "review" : "status");
     if (
       step === "time" &&
-      !issuesFor(["time", "endTime", "timeZone", "endTimeZone", "endDate"])
+      !issuesFor([
+        "date",
+        "time",
+        "endTime",
+        "timeZone",
+        "endTimeZone",
+        "endDate",
+      ])
     )
       go(
         draft.status === "pending" || steps.includes("review")
@@ -469,7 +535,8 @@ function Editor({
         setMessage("Enter an HTTPS link.");
         return;
       }
-      go("review");
+      if (quick) back();
+      else go("review");
     }
     if (step === "review") void submit();
   }
@@ -498,21 +565,25 @@ function Editor({
           tabIndex={-1}
           className="text-center text-lg font-semibold outline-none"
         >
-          {step === "details"
+          {step === "time" && simple
             ? hotel
-              ? "Hotel"
-              : flight
-                ? "Flight"
-                : draft.kind === "restaurant"
-                  ? "Restaurant"
-                  : activity
-                    ? base
-                      ? "Edit activity"
-                      : "Add an activity"
-                    : "Reservation"
-            : step === "review" && base
-              ? "Edit Trip Track"
-              : labels[step]}
+              ? "Hotel stay"
+              : "Reservation"
+            : step === "details"
+              ? hotel
+                ? "Hotel"
+                : flight
+                  ? "Flight"
+                  : draft.kind === "restaurant"
+                    ? "Restaurant"
+                    : activity
+                      ? base
+                        ? "Edit activity"
+                        : "Add an activity"
+                      : "Reservation"
+              : step === "review" && base
+                ? "Edit Trip Track"
+                : labels[step]}
         </Dialog.Title>
         {steps.length > 1 && (
           <Dialog.Close
@@ -530,7 +601,10 @@ function Editor({
         }}
         noValidate
       >
-        <fieldset disabled={saving || searching} className="grid min-w-0 gap-4">
+        <fieldset
+          disabled={saving || searching || resolving}
+          className="grid min-w-0 grid-cols-1 gap-4"
+        >
           {step === "options" && (
             <div className="flex flex-wrap gap-2 pb-3">
               {(
@@ -622,7 +696,7 @@ function Editor({
                       ))}
                     </select>
                   </label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid min-w-0 grid-cols-1 gap-3">
                     {field("date", "Date", "date")}
                     {field("time", "Time", "time")}
                   </div>
@@ -635,7 +709,7 @@ function Editor({
                     {field("bring", "Things to bring", "textarea")}
                   </details>
                 </>
-              ) : (
+              ) : quick ? null : (
                 <>
                   {field(
                     "title",
@@ -645,7 +719,8 @@ function Editor({
                         ? "Restaurant name"
                         : "Name",
                   )}
-                  {(!flight || base || steps.includes("review")) &&
+                  {!simple &&
+                    (!flight || base || steps.includes("review")) &&
                     field(
                       "date",
                       hotel
@@ -655,7 +730,7 @@ function Editor({
                           : "Date",
                       "date",
                     )}
-                  {hotel && field("endDate", "Check-out date", "date")}
+
                   {flight && (
                     <div className="grid grid-cols-2 gap-3">
                       {field("airline", "Airline")}
@@ -680,7 +755,11 @@ function Editor({
           )}
           {step === "status" && (
             <>
-              {summary}
+              {simple ? (
+                <strong className="wrap-anywhere">{draft.title}</strong>
+              ) : (
+                summary
+              )}
               <div className="grid grid-cols-2 gap-3">
                 {["Pending", "Booked"].map((label) => (
                   <button
@@ -708,35 +787,61 @@ function Editor({
           )}
           {step === "time" && (
             <>
+              {simple && (
+                <strong className="wrap-anywhere">{draft.title}</strong>
+              )}
+              {field(
+                "date",
+                hotel ? "Check-in date" : flight ? "Departure date" : "Date",
+                "date",
+              )}
               {field(
                 "time",
                 flight
                   ? "Departure time"
                   : hotel
                     ? "Check-in time"
-                    : "Start time",
+                    : restaurant
+                      ? "Reservation time"
+                      : "Start time",
                 "time",
               )}
-              {field(
-                "timeZone",
-                flight ? "Departure time zone" : "Time zone",
-                "select",
-                zoneOptions,
+              {!restaurant && (
+                <>
+                  {field(
+                    "endDate",
+                    flight
+                      ? "Arrival date"
+                      : hotel
+                        ? "Check-out date"
+                        : "End date",
+                    "date",
+                  )}
+                  {field(
+                    "endTime",
+                    flight
+                      ? "Arrival time"
+                      : hotel
+                        ? "Check-out time"
+                        : "End time",
+                    "time",
+                  )}
+                  {!flight && !hotel && draft.endDate && (
+                    <button type="button" onClick={() => set("endDate", "")}>
+                      Clear end date
+                    </button>
+                  )}
+                </>
               )}
-              {!hotel &&
-                field("endDate", flight ? "Arrival date" : "End date", "date")}
-              {field(
-                "endTime",
-                flight ? "Arrival time" : hotel ? "Check-out time" : "End time",
-                "time",
+              {finish && (
+                <button
+                  className="justify-self-start text-sm font-medium text-accent"
+                  type="button"
+                  onClick={() => go("booking")}
+                >
+                  + Booking details (optional)
+                </button>
               )}
-              {flight &&
-                field(
-                  "endTimeZone",
-                  "Arrival time zone",
-                  "select",
-                  zoneOptions,
-                )}
             </>
           )}
           {step === "booking" && (
@@ -886,6 +991,11 @@ function Editor({
               )}
             </>
           )}
+          {fallback && (
+            <p role="status" className="text-xs text-muted">
+              Using Trip local time. Location time unavailable.
+            </p>
+          )}
           {message && step !== "failed" && (
             <p role="alert" className="text-sm text-red-800">
               {message}
@@ -899,10 +1009,10 @@ function Editor({
                   latest.title,
                   latest.date,
                   latest.time,
-                  latest.timeZone,
+
                   latest.endDate,
                   latest.endTime,
-                  latest.endTimeZone,
+
                   latest.status,
                   latest.airline,
                   latest.flightNumber,
@@ -966,7 +1076,7 @@ function Editor({
                   ? "Searching…"
                   : step === "number"
                     ? "Find flight"
-                    : step === "review"
+                    : step === "review" || finish
                       ? saving
                         ? "Saving…"
                         : base

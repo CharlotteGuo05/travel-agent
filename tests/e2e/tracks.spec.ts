@@ -74,6 +74,29 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   const field = (name: string) => dialog.getByLabel(name, { exact: true });
   const save = () =>
     dialog.getByRole("button", { name: "Add to Trip" }).click();
+  const days = (label: string) =>
+    dialog.getByRole("group", { name: label, exact: true });
+  const dateSelected = async (label: string) =>
+    expect(
+      days(label).getByRole("button", { name: "2027-04-02" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  await page.route("**/places", (r) => {
+    const data = r.request().postDataJSON();
+    return r.fulfill({
+      json: data.placeId
+        ? { timeZone: "America/New_York" }
+        : {
+            places: [
+              {
+                id: "test-place",
+                name:
+                  data.input === "Park" ? "Example Park" : "Example Restaurant",
+                area: "Example City",
+              },
+            ],
+          },
+    });
+  });
   for (const kind of ["Activity", "Restaurant", "Hotel", "Flight"]) {
     await page.getByRole("button", { name: "Add to Trip" }).click();
     const click = (name: string) =>
@@ -81,7 +104,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     await click(kind);
     await expect(field("Location")).toBeVisible();
     if (kind === "Flight") {
-      await expect(field("Departure date")).toHaveValue("2027-04-02");
+      await dateSelected("Departure date");
       await click("Continue");
       await field("Flight number").fill("XX101");
       await page.route(
@@ -137,38 +160,37 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       await click("Continue");
     } else {
       if (kind === "Activity") {
-        await page.route("**/places", (r) =>
-          r.fulfill({
-            json: {
-              places: [
-                {
-                  id: "test-place",
-                  name: "Example Park",
-                  area: "Example City",
-                },
-              ],
-            },
-          }),
-        );
         await field("Location").fill("Park");
         await dialog.getByRole("button", { name: /Example Park/ }).click();
         await expect(field("Itinerary title")).toHaveValue("Example Park");
         await field("Activity type").selectOption("Sightseeing");
+        await dateSelected("Date");
+        await field("Itinerary title").fill("Example Activity");
+        await click("Continue");
+        await click("Pending");
+      } else if (kind === "Restaurant") {
+        await field("Location").fill("Example");
+        await dialog
+          .getByRole("button", { name: /Example Restaurant/ })
+          .click();
+        await click("Booked");
+        await dateSelected("Date");
+        await field("Reservation time").fill("19:00");
+        await expect(field("End time")).toHaveCount(0);
+      } else {
+        await field("Location").fill("Example Hotel");
+        await click("Continue");
+        await click("Pending");
+        await dateSelected("Check-in date");
+        await field("Check-in time").fill("15:00");
+        await days("Check-out date")
+          .getByRole("button", { name: "2027-04-04" })
+          .click();
+        await field("Check-out time").fill("11:00");
       }
       await expect(
-        field(kind === "Hotel" ? "Check-in date" : "Date"),
-      ).toHaveValue("2027-04-02");
-      await field(
-        kind === "Hotel"
-          ? "Hotel name"
-          : kind === "Restaurant"
-            ? "Restaurant name"
-            : "Itinerary title",
-      ).fill("Example " + kind);
-      if (kind === "Hotel") await field("Check-out date").fill("2027-04-04");
-      await click("Continue");
-      await click("Pending");
-      if (kind !== "Activity") await click("Continue");
+        dialog.getByRole("combobox", { name: /time zone/i }),
+      ).toHaveCount(0);
     }
     if (kind === "Activity") {
       await page.route(
@@ -196,6 +218,21 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       activityType: "Sightseeing",
       placeId: "test-place",
       location: "Example Park",
+    }),
+  );
+  expect(data.tracks).toContainEqual(
+    expect.objectContaining({
+      kind: "restaurant",
+      timeZone: "America/New_York",
+      time: "19:00",
+      status: "booked",
+    }),
+  );
+  expect(data.tracks).toContainEqual(
+    expect.objectContaining({
+      kind: "hotel",
+      endDate: "2027-04-04",
+      endTime: "11:00",
     }),
   );
   const flight = data.tracks[0];
