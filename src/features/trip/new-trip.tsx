@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
-import { timelineForDay } from "./timeline";
+import { timelineForDay, timelineRows } from "./timeline";
 import { TrackPreview, FlightTimes } from "./track-preview";
 import { TrackEditor } from "./track-editor";
 import { Gallery } from "./gallery";
@@ -63,7 +63,7 @@ function Days({
     day: selected,
     changed,
   };
-  const items = timelineForDay(tracks, selected, filter);
+  const items = timelineRows(timelineForDay(tracks, selected, filter));
   const icons: Record<string, typeof MapPin> = {
     flight: PlaneTakeoff,
     hotel: BedDouble,
@@ -148,17 +148,43 @@ function Days({
         </p>
       ) : (
         <ol className="mt-3 grid gap-4">
-          {items.map(({ track: t, event, time, ending }) => {
-            const Icon =
-              event === "Arrival" ? PlaneLanding : (icons[t.kind] ?? MapPin);
+          {items.map(({ track: t, event, time, ending, paired }) => {
+            const Icon = icons[t.kind] ?? MapPin;
+            const delta = paired
+              ? (Date.parse(t.endDate) - Date.parse(t.date)) / 86400000
+              : 0;
+            if (event === "Arrival")
+              return (
+                <li
+                  key={t.id + "-end"}
+                  id={t.id + "-end"}
+                  aria-label={"Arrival · " + t.title}
+                  className="relative flex min-h-11 items-center gap-2"
+                >
+                  <div className="w-14 shrink-0 text-sm font-semibold tabular-nums">
+                    <time dateTime={selected + "T" + time}>{time}</time>
+                    <span className="block text-xs font-normal text-muted">
+                      {t.arrival}
+                    </span>
+                  </div>
+                  <span className="relative flex min-w-0 items-center gap-2 border-l border-line pl-4 text-sm text-muted">
+                    <span className="absolute -left-1 size-2 rounded-full bg-[#145CC5]" />
+                    <PlaneLanding
+                      size={17}
+                      className="shrink-0 text-[#145CC5]"
+                    />
+                    Arrival · {t.flightNumber || t.title}
+                  </span>
+                  <TrackPreview tripId={tripId} track={t} event={event} />
+                </li>
+              );
             const id = ending ? t.id + "-end" : t.id;
             const label =
               event ||
               (t.activityType && t.activityType !== "Other"
                 ? t.activityType
                 : t.kind);
-            const airport =
-              t.kind === "flight" ? (ending ? t.arrival : t.departure) : "";
+            const airport = t.kind === "flight" ? t.departure : "";
 
             return (
               <li
@@ -167,27 +193,55 @@ function Days({
                 aria-label={label + " · " + t.title}
                 className="flex gap-2"
               >
-                <div className="w-14 shrink-0 pt-5 text-left text-sm font-semibold tabular-nums">
-                  {time ? (
-                    <time dateTime={selected + "T" + time}>{time}</time>
-                  ) : (
-                    <span className="text-xs font-normal text-muted">
-                      Anytime
-                    </span>
-                  )}
-                  {airport && (
-                    <span className="block text-xs font-normal text-muted wrap-anywhere">
-                      {airport}
-                    </span>
+                <div className="flex w-14 shrink-0 flex-col justify-between gap-3 pt-4 pb-3 text-left text-sm font-semibold tabular-nums">
+                  <div>
+                    {airport && <span className="sr-only">Departure </span>}
+                    {time ? (
+                      <time dateTime={selected + "T" + time}>{time}</time>
+                    ) : (
+                      <span className="text-xs font-normal text-muted">
+                        Anytime
+                      </span>
+                    )}
+                    {airport && (
+                      <span className="block text-xs font-normal text-muted wrap-anywhere">
+                        {airport}
+                      </span>
+                    )}
+                  </div>
+                  {paired && (
+                    <div>
+                      <span className="sr-only">Arrival </span>
+                      <time dateTime={t.endDate + "T" + t.endTime}>
+                        {t.endTime}
+                      </time>
+                      {delta !== 0 && (
+                        <sup className="text-[10px] text-[#145CC5]">
+                          {delta > 0 ? "+" : ""}
+                          {delta}
+                        </sup>
+                      )}
+                      <span className="block text-xs font-normal text-muted">
+                        {t.arrival}
+                      </span>
+                    </div>
                   )}
                 </div>
                 <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
+                  {paired && (
+                    <>
+                      <span className="absolute top-6 bottom-10 -left-px w-px bg-[#145CC5]" />
+                      <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-[#145CC5]" />
+                    </>
+                  )}
                   <span className="absolute top-5 -left-1 size-2 rounded-full bg-[#145CC5]" />
                   <div className="relative rounded-2xl border border-[#E5E5E5] bg-white p-4 shadow-card">
                     <TrackPreview tripId={tripId} track={t} event={event} />
                     <div className="flex items-center gap-2 text-xs text-muted capitalize">
                       <Icon size={17} className="shrink-0 text-[#145CC5]" />
-                      <span className="font-medium">{label}</span>
+                      <span className="font-medium">
+                        {airport ? "Flight" : label}
+                      </span>
                       <span
                         className={
                           "ml-auto rounded-full px-2 py-1 " +

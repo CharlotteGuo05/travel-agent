@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { timelineForDay } from "../../src/features/trip/timeline";
+import { timelineForDay, timelineRows } from "../../src/features/trip/timeline";
 import { blankTrack, type Track } from "../../src/features/trip/track";
 const day = "2027-01-01",
   next = "2027-01-02";
@@ -67,4 +67,26 @@ test("equal instants use creation order, untimed last, ordinary end times stay o
     "b",
     "a",
   ]);
+});
+
+test("one flight card carries both local times unless another item interrupts the flight", () => {
+  const rows = timelineRows(timelineForDay([flight], day));
+  expect(rows).toHaveLength(1);
+  expect(rows[0].paired).toBe(true);
+  const other = { ...flight, id: "r", kind: "restaurant", startEpoch: 150 };
+  expect(
+    timelineRows(timelineForDay([other, flight], day)).map((r) => [
+      r.event,
+      r.paired,
+    ]),
+  ).toEqual([
+    ["Departure", false],
+    ["", false],
+    ["Arrival", false],
+  ]);
+  const overnight = [{ ...flight, endDate: next }];
+  expect(timelineRows(timelineForDay(overnight, day))[0].paired).toBe(true);
+  expect(timelineRows(timelineForDay(overnight, next))[0].event).toBe(
+    "Arrival",
+  );
 });

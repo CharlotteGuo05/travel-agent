@@ -103,4 +103,4 @@ Selecting a Google suggestion makes an additional Place Details request for the 
 
 ## Itinerary timeline
 
-Each flight produces Departure and Arrival cards, each on the airport’s local date. Each hotel stay produces Check-in and Check-out cards. Both cards open the same Trip Track and private booking details. Editing or deleting either updates the whole booking. Other plans appear once. The day view sorts timed cards by actual instant, breaking ties by creation time. Anytime entries follow. Booking status filters apply to both endpoints. No migration is needed for this view.
+Each flight has one card on departure day. The timeline marks both local times. Overnight arrivals and arrivals separated by an intervening event get a compact arrival marker that opens the same booking. Each hotel stay produces Check-in and Check-out cards. Both cards open the same Trip Track and private booking details. Editing or deleting either updates the whole booking. Other plans appear once. The day view sorts timed cards by actual instant, breaking ties by creation time. Anytime entries follow. Booking status filters apply to both endpoints. No migration is needed for this view.

@@ -209,16 +209,17 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     await expect(dialog).toHaveCount(0);
     await expect(
       page.getByText("Example " + kind, { exact: true }),
-    ).toHaveCount(kind === "Flight" ? 2 : 1);
+    ).toHaveCount(1);
   }
   const entry = (name: string) =>
     page.getByRole("listitem", { name, exact: true });
-  await expect(entry("Departure · Example Flight").locator("time")).toHaveText(
+  await expect(entry("Departure · Example Flight").locator("time")).toHaveText([
     "11:00",
-  );
-  await expect(entry("Arrival · Example Flight").locator("time")).toHaveText(
     "12:00",
-  );
+  ]);
+  await expect(
+    page.getByRole("button", { name: /View .*Example Flight/ }),
+  ).toHaveCount(1);
   await expect(entry("Check-in · Example Hotel").locator("time")).toHaveText(
     "15:00",
   );
@@ -287,9 +288,9 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     dialog.getByText("No private booking details yet."),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("DEN 11:00 → LAX 12:00")).toHaveCount(2);
+  await expect(page.getByText("DEN 11:00 → LAX 12:00")).toHaveCount(1);
   await page
-    .getByRole("button", { name: "View Arrival Example Flight" })
+    .getByRole("button", { name: "View Departure Example Flight" })
     .click();
   await expect(dialog.getByText("DEN 11:00 → LAX 12:00")).toBeVisible();
   await expect(dialog.getByText("TEST123")).toBeVisible();
@@ -303,7 +304,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   ).toHaveAttribute("download", "test.pdf");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit Arrival Example Flight" })
+    .getByRole("button", { name: "Edit Departure Example Flight" })
     .click();
   await expect(dialog.getByText(/TEST123/)).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Open link" })).toHaveAttribute(
@@ -317,7 +318,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await field("Name").fill("Updated flight");
   await dialog.getByRole("button", { name: "Continue" }).click();
   await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Updated flight")).toHaveCount(2);
+  await expect(page.getByText("Updated flight")).toHaveCount(1);
   expect(
     (
       await client.patch(endpoint + "/" + flight.id, { headers, data: flight })

@@ -46,3 +46,23 @@ export function timelineForDay(tracks: Track[], day: string, filter = "all") {
     );
   });
 }
+
+// Keep the two clock labels beside one card. If another plan falls between
+// them, retain a small arrival marker in its actual chronological position.
+export function timelineRows(entries: TimelineEntry[]) {
+  return entries.flatMap((entry, i) => {
+    const previous = entries[i - 1],
+      next = entries[i + 1];
+    if (
+      entry.event === "Arrival" &&
+      previous?.event === "Departure" &&
+      previous.track.id === entry.track.id
+    )
+      return [];
+    const paired =
+      entry.event === "Departure" &&
+      (entry.track.date !== entry.track.endDate ||
+        (next?.event === "Arrival" && next.track.id === entry.track.id));
+    return [{ ...entry, paired }];
+  });
+}
