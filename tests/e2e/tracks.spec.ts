@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
+import sharp from "sharp";
 import { Client } from "pg";
 import {
   digest,
@@ -188,6 +189,9 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       await expect(dialog.getByText(/11:00/)).toBeVisible();
       await click("Booked");
       await field("Confirmation number").fill("TEST123");
+      await field("Gmail link").fill(
+        "https://mail.google.com/mail/u/0/#inbox/EXAMPLE12345",
+      );
       await field("Deep link").fill("https://example.org/booking");
       await dialog.locator("input[type=file]").setInputFiles({
         name: "test.pdf",
@@ -195,6 +199,25 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
         buffer: Buffer.from("%PDF-1.4 test"),
       });
       await expect(dialog.getByText("Remove test.pdf")).toBeVisible();
+      await click("Share test.pdf with trip members");
+      const image = await sharp({
+        create: { width: 20, height: 20, channels: 3, background: "white" },
+      })
+        .png()
+        .toBuffer();
+      await dialog
+        .locator("input[type=file]")
+        .setInputFiles(
+          ["qr.png", "park.png", "private.png"].map((name) => ({
+            name,
+            mimeType: "image/png",
+            buffer: image,
+          })),
+        );
+      await field("Type of qr.png").selectOption("qr");
+      await field("Type of park.png").selectOption("photo");
+      await click("Share qr.png with trip members");
+      await click("Share park.png with trip members");
       await click("Continue");
     } else {
       if (kind === "Activity") {
@@ -347,6 +370,12 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     "href",
     "https://example.org/booking",
   );
+  await expect(
+    dialog.getByRole("link", { name: "Open Gmail" }),
+  ).toHaveAttribute(
+    "href",
+    "https://mail.google.com/mail/u/0/#inbox/EXAMPLE12345",
+  );
   await expect(dialog.getByTitle("test.pdf")).toBeVisible();
   await expect(
     dialog.getByRole("link", { name: "Download test.pdf" }),
@@ -363,6 +392,51 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await expect(dialog.getByText("Download test.pdf")).toBeVisible();
   expect(JSON.stringify(data)).not.toContain("TEST123");
   expect((await request.get(endpoint + "/" + flight.id)).status()).toBe(404);
+  const db = new Client({
+    connectionString: parseEnv(readFileSync(".env.local", "utf8")).DATABASE_URL,
+  });
+  await db.connect();
+  const preview = endpoint + "/" + flight.id + "?preview=1";
+  try {
+    await db.query(
+      "insert into travel.trip_members(trip_id,user_id,role) values ($1,$2,'viewer')",
+      [id, other.id],
+    );
+    const response = await request.get(preview);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const shared = await response.json();
+    expect(shared.gmailRestricted).toBe(true);
+    expect(
+      shared.sharedBookings[0].files.map((f: { name: string }) => f.name),
+    ).toEqual(["test.pdf", "qr.png", "park.png"]);
+    expect(JSON.stringify(shared)).not.toMatch(
+      /TEST123|EXAMPLE12345|mail.google|private.png|example.org/,
+    );
+    const tripPath = "/api/trips/" + id;
+    const { gallery } = await (await request.get(tripPath)).json();
+    expect(gallery).toHaveLength(1);
+    const photo = tripPath + "/gallery?photo=" + gallery[0];
+    expect((await request.get(photo)).headers()["content-type"]).toContain(
+      "image/webp",
+    );
+    expect(
+      (
+        await request.patch(endpoint + "/" + flight.id, {
+          headers,
+          data: flight,
+        })
+      ).status(),
+    ).toBe(403);
+    await db.query(
+      "delete from travel.trip_members where trip_id=$1 and user_id=$2",
+      [id, other.id],
+    );
+    expect((await request.get(preview)).status()).toBe(404);
+    expect((await request.get(photo)).status()).toBe(404);
+  } finally {
+    await db.end();
+  }
   await dialog.getByRole("button", { name: "Edit details" }).click();
   await field("Name").fill("Updated flight");
   await dialog.getByRole("button", { name: "Continue" }).click();

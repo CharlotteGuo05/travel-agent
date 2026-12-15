@@ -7,6 +7,7 @@ import {
 } from "../../features/trip/track";
 import { validDate } from "../../features/trip/model";
 import { validBooking, readBooking, writeBooking } from "./booking";
+import { galleryIndex } from "./gallery";
 import { database } from "./database";
 import { result } from "./auth";
 
@@ -36,7 +37,16 @@ export async function tracks(
       `select ${trackJSON} as item from travel.trip_tracks x where trip_id=$1 order by local_date,starts_at nulls last,created_at,id`,
       [tripId],
     );
-    return result({ item, tracks: rows.map((r) => r.item) }, code);
+    const {
+      rows: [index],
+    } = await client.query(
+      `select ${galleryIndex} as gallery from travel.trips t join travel.sessions s on s.token_hash=$1 where t.id=$2`,
+      [hash, tripId],
+    );
+    return result(
+      { item, gallery: index.gallery, tracks: rows.map((r) => r.item) },
+      code,
+    );
   }
   async function run() {
     const {
@@ -57,7 +67,14 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
           [tripId, trackId],
         );
         if (!found.rowCount) return missing();
-        return result(await readBooking(client, trackId, access.user_id));
+        return result(
+          await readBooking(
+            client,
+            trackId,
+            access.user_id,
+            request.nextUrl.searchParams.get("preview") === "1",
+          ),
+        );
       }
       const day = request.nextUrl.searchParams.get("date");
       if (day !== null && !validDate(day))
@@ -104,7 +121,10 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     }
     if (data.booking !== undefined && !validBooking(data.booking))
       return result(
-        { error: "Use an HTTPS link and a PDF or image up to 3 MB." },
+        {
+          error:
+            "Check your links and files. Use up to 8 PDFs or images, 3 MB total.",
+        },
         422,
       );
     const f = { ...blankTrack };

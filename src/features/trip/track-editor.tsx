@@ -1,3 +1,4 @@
+import { BookingFields } from "./booking-fields";
 import { TimePicker } from "../../components/ui/pickers";
 import { useRef, useState, useEffect } from "react";
 import {
@@ -19,6 +20,8 @@ import { Button } from "../../components/ui/primitives";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   emptyBooking,
+  filesOf,
+  linkError,
   safeLink,
   type Booking,
   type FlightInfo,
@@ -42,7 +45,7 @@ type Props = {
   track?: Track;
   event?: string;
   ending?: boolean;
-  changed: (day: string, tracks: Track[]) => void;
+  changed: (day: string, tracks: Track[], gallery?: string[]) => void;
 };
 
 export function TrackEditor(props: Props) {
@@ -375,9 +378,9 @@ function Editor({
     if (lock.current) return;
     if (!remove) {
       if (!loaded) return;
-      if (booking.link && !safeLink(booking.link)) {
+      if (linkError(booking)) {
         go("booking");
-        setMessage("Enter an HTTPS link.");
+        setMessage(linkError(booking));
         return;
       }
       const issues = validateTrack(draft, first, last);
@@ -417,6 +420,7 @@ function Editor({
       changed(
         remove ? day : ending ? data.item.endDate || day : data.item.date,
         data.tracks,
+        data.gallery,
       );
     } catch {
       setMessage("Could not sync. Your entries are still here. Try again.");
@@ -544,8 +548,8 @@ function Editor({
           : "booking",
       );
     if (step === "booking") {
-      if (booking.link && !safeLink(booking.link)) {
-        setMessage("Enter an HTTPS link.");
+      if (linkError(booking)) {
+        setMessage(linkError(booking));
         return;
       }
       if (quick) back();
@@ -858,81 +862,13 @@ function Editor({
             </>
           )}
           {step === "booking" && (
-            <>
-              <p className="text-sm text-muted">
-                Optional · Only you can access these details.
-              </p>
-              <label className="text-sm font-medium">
-                Confirmation number
-                <input
-                  className={input}
-                  maxLength={200}
-                  value={booking.confirmation}
-                  onChange={(e) =>
-                    setBooking({ ...booking, confirmation: e.target.value })
-                  }
-                />
-              </label>
-              <label className="text-sm font-medium">
-                Deep link
-                <input
-                  className={input}
-                  type="url"
-                  placeholder="https://"
-                  maxLength={2048}
-                  value={booking.link}
-                  onChange={(e) =>
-                    setBooking({ ...booking, link: e.target.value.trim() })
-                  }
-                />
-              </label>
-              <label className={pill}>
-                <Paperclip size={16} />
-                Attach PDF or image
-                <input
-                  type="file"
-                  className="sr-only"
-                  accept="application/pdf,image/png,image/jpeg,image/webp"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!file) return;
-                    if (
-                      file.size > 3000000 ||
-                      ![
-                        "application/pdf",
-                        "image/jpeg",
-                        "image/png",
-                        "image/webp",
-                      ].includes(file.type)
-                    ) {
-                      setMessage("Choose a PDF, JPEG, PNG or WebP up to 3 MB.");
-                      return;
-                    }
-                    setMessage("");
-                    setSaving(true);
-                    const reader = new FileReader();
-                    reader.onload = () =>
-                      setBooking({
-                        ...booking,
-                        file: { name: file.name, data: String(reader.result) },
-                      });
-                    reader.onerror = () => setMessage("Could not read file.");
-                    reader.onloadend = () => setSaving(false);
-                    reader.readAsDataURL(file);
-                  }}
-                />
-              </label>
-              {booking.file && (
-                <button
-                  type="button"
-                  className="text-sm wrap-anywhere"
-                  onClick={() => setBooking({ ...booking, file: undefined })}
-                >
-                  Remove {booking.file.name}
-                </button>
-              )}
-            </>
+            <BookingFields
+              booking={booking}
+              setBooking={setBooking}
+              input={input}
+              setSaving={setSaving}
+              setMessage={setMessage}
+            />
           )}
           {step === "review" && (
             <>
@@ -985,15 +921,26 @@ function Editor({
                   Open link <ArrowUpRight size={16} />
                 </a>
               )}
-              {booking.file && (
+              {booking.gmail && safeLink(booking.gmail) && (
                 <a
-                  className="text-accent wrap-anywhere"
-                  href={booking.file.data}
-                  download={booking.file.name}
+                  href={booking.gmail}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent"
                 >
-                  Download {booking.file.name}
+                  Open Gmail ↗
                 </a>
               )}
+              {filesOf(booking).map((file, i) => (
+                <a
+                  key={i}
+                  className="text-accent wrap-anywhere"
+                  href={file.data}
+                  download={file.name}
+                >
+                  Download {file.name}
+                </a>
+              ))}
               {!loaded && (
                 <Button
                   variant="secondary"
@@ -1096,7 +1043,8 @@ function Editor({
                           ? "Save changes"
                           : "Add to Trip"
                       : step === "booking" &&
-                          !booking.file &&
+                          !filesOf(booking).length &&
+                          !booking.gmail &&
                           !booking.link &&
                           !booking.confirmation
                         ? "Skip"

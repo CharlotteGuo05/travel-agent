@@ -1,7 +1,13 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, Download, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { safeLink, type Booking } from "./booking";
+import {
+  safeLink,
+  filesOf,
+  isMailHost,
+  type BookingPreview,
+  type Booking,
+} from "./booking";
 import type { Track } from "./track";
 
 function Attachment({
@@ -51,35 +57,23 @@ function Attachment({
   );
 }
 
-function PrivateDetails({ path }: { path: string }) {
-  const [data, setData] = useState<Booking & { pdf?: string }>();
+function BookingDetails({ path }: { path: string }) {
+  const [data, setData] = useState<BookingPreview>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let pdf: string | undefined;
     const controller = new AbortController();
-    fetch(path, { cache: "no-store", signal: controller.signal })
+    fetch(path + "?preview=1", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw Error();
-        const booking: Booking = await response.json();
-        if (controller.signal.aborted) return;
-        if (booking.file?.data.startsWith("data:application/pdf;")) {
-          const bytes = Uint8Array.from(
-            atob(booking.file.data.split(",")[1]),
-            (c) => c.charCodeAt(0),
-          );
-          pdf = URL.createObjectURL(
-            new Blob([bytes], { type: "application/pdf" }),
-          );
-        }
-        setData({ ...booking, pdf });
+        const booking: BookingPreview = await response.json();
+        if (!controller.signal.aborted) setData(booking);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => {
       controller.abort();
-      if (pdf) URL.revokeObjectURL(pdf);
     };
   }, [path, retry]);
   if (failed)
@@ -103,18 +97,77 @@ function PrivateDetails({ path }: { path: string }) {
         Loading booking details…
       </p>
     );
-  if (!data.file && !data.link && !data.confirmation)
+  if (
+    !filesOf(data).length &&
+    !data.link &&
+    !data.confirmation &&
+    !data.gmail &&
+    !data.gmailRestricted &&
+    !data.sharedBookings?.length
+  )
     return (
       <p className="text-sm text-muted">No private booking details yet.</p>
     );
   return (
     <>
+      {data.gmailRestricted && (
+        <p
+          role="status"
+          className="rounded-xl bg-neutral-pill p-3 text-sm text-ink"
+        >
+          This Gmail message belongs to another traveler. Only they can open it.
+        </p>
+      )}
+      <Details data={data} />
+      {data.sharedBookings?.map((b, i) => (
+        <div key={i} className="grid min-w-0 gap-3 border-t border-line pt-3">
+          <p className="text-xs text-muted">Shared with trip members</p>
+          <Details data={b} />
+        </div>
+      ))}
+    </>
+  );
+}
+function FileView({ file }: { file: NonNullable<Booking["file"]> }) {
+  const [pdf, setPdf] = useState<string>();
+  const isPdf = file.data.startsWith("data:application/pdf;");
+  useEffect(() => {
+    if (!isPdf) return;
+    const bytes = Uint8Array.from(atob(file.data.split(",")[1]), (c) =>
+      c.charCodeAt(0),
+    );
+    const url = URL.createObjectURL(
+      new Blob([bytes], { type: "application/pdf" }),
+    );
+    const frame = requestAnimationFrame(() => setPdf(url));
+    return () => {
+      cancelAnimationFrame(frame);
+      URL.revokeObjectURL(url);
+    };
+  }, [file.data, isPdf]);
+  if (isPdf && !pdf) return null;
+  return <Attachment file={file} pdf={pdf} />;
+}
+function Details({ data }: { data: Booking }) {
+  const gmail = data.gmail || (isMailHost(data.link) ? data.link : "");
+  return (
+    <>
+      {gmail && isMailHost(gmail) && (
+        <a
+          href={gmail}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="sky-action flex min-h-11 items-center justify-center gap-2 rounded-full text-sm"
+        >
+          Open Gmail <ArrowUpRight size={17} />
+        </a>
+      )}
       {data.confirmation && (
         <p className="text-sm wrap-anywhere">
           Confirmation · <strong>{data.confirmation}</strong>
         </p>
       )}
-      {data.link && safeLink(data.link) && (
+      {data.link && !isMailHost(data.link) && safeLink(data.link) && (
         <a
           href={data.link}
           target="_blank"
@@ -124,7 +177,9 @@ function PrivateDetails({ path }: { path: string }) {
           Open link <ArrowUpRight size={17} />
         </a>
       )}
-      {data.file && <Attachment pdf={data.pdf} file={data.file} />}
+      {filesOf(data).map((file, i) => (
+        <FileView key={i} file={file} />
+      ))}
     </>
   );
 }
@@ -238,7 +293,7 @@ export function TrackPreview({
             </a>
           )}
           <div className="grid min-w-0 gap-3 rounded-2xl bg-white p-3">
-            <PrivateDetails key={path} path={path} />
+            <BookingDetails key={path} path={path} />
           </div>
           {t.notes && (
             <p className="text-sm whitespace-pre-wrap wrap-anywhere">

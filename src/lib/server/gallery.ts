@@ -2,11 +2,18 @@ import "server-only";
 import { database } from "./database";
 import { result } from "./auth";
 import { NextResponse } from "next/server";
+import { decryptBooking } from "./booking";
 import sharp from "sharp";
 
 // The same visibility rule applies to the index and every image request.
 export const photos = `from travel.trip_tracks x join travel.attachments a on a.track_id=x.id
 where x.trip_id=t.id and a.kind='photo' and (a.visibility='trip_members' or a.uploader_id=s.user_id)`;
+
+export const galleryIndex = `array(select a.id from travel.trip_tracks x join (
+ select id,track_id,uploader_id,visibility='trip_members' as shared from travel.attachments where kind='photo'
+ union all select id,track_id,user_id,shared from travel.booking_photos
+ ) a on a.track_id=x.id where x.trip_id=t.id and (a.shared or a.uploader_id=s.user_id)
+ order by x.local_date,x.starts_at nulls last,x.created_at,x.id,a.id)`;
 
 export async function galleryPhoto(
   hash: Buffer,
@@ -16,6 +23,23 @@ export async function galleryPhoto(
   session: string,
 ) {
   const missing = () => result({ error: "Photo unavailable." }, 404);
+  const {
+    rows: [item],
+  } = await database().query(
+    `select b.payload,p.position,p.user_id,p.track_id,(p.user_id=s.user_id) as own
+ from travel.trips t join travel.sessions s on ${session}
+ join travel.trip_tracks x on x.trip_id=t.id
+ join travel.booking_photos p on p.track_id=x.id
+ join travel.private_bookings b on b.track_id=x.id and b.user_id=p.user_id
+ where t.id=$2 and ${access} and p.id::text=$3 and (p.shared or p.user_id=s.user_id)`,
+    [hash, id, photo],
+  );
+  if (item) {
+    const file = decryptBooking(item.payload, item.track_id, item.user_id)
+      .files?.[item.position];
+    if (file?.kind !== "photo" || (!item.own && !file.shared)) return missing();
+    return imageResponse(Buffer.from(file.data.split(",")[1], "base64"));
+  }
   const { rows } = await database().query(
     `select (select a.object_path ${photos} and a.id::text=$3) as path
 from travel.trips t join travel.sessions s on ${session} where t.id=$2 and ${access}`,
@@ -59,9 +83,13 @@ from travel.trips t join travel.sessions s on ${session} where t.id=$2 and ${acc
     }
     chunks.push(value);
   }
-  const source = sharp(Buffer.concat(chunks), { limitInputPixels: 25000000 });
+  return imageResponse(Buffer.concat(chunks));
+}
+async function imageResponse(bytes: Buffer) {
+  const source = sharp(bytes, { limitInputPixels: 25000000 });
   const { format } = await source.metadata();
-  if (!["jpeg", "png", "webp"].includes(format)) return missing();
+  if (!["jpeg", "png", "webp"].includes(format))
+    return result({ error: "Photo unavailable." }, 404);
   const image = await source
     .rotate()
     .resize({
