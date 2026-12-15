@@ -27,6 +27,8 @@ const fmt = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Date(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 
 function Days({
+  filter,
+  setFilter,
   start,
   end,
   selected,
@@ -38,8 +40,9 @@ function Days({
   selected: string;
   select: (day: string) => void;
   tracks: TrackSummary[];
+  filter: string;
+  setFilter: (v: string) => void;
 }) {
-  const [filter, setFilter] = useState("all");
   const items = tracks.filter(
     (t) => t.date === selected && (filter === "all" || t.status === filter),
   );
@@ -194,6 +197,7 @@ export function TripHeader({
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState("");
   const [extra, setExtra] = useState(false);
+  const [filter, setFilter] = useState("all");
   const [choice, setChoice] = useState(date);
   const today = localDay(trip.timeZone, new Date());
   const { startDate: start, endDate: end, destinations: cities, owned } = trip;
@@ -296,7 +300,15 @@ export function TripHeader({
         <span role="status" className="text-xs text-muted">
           {pending ? "Saving…" : problem ? "Not saved" : ""}
         </span>
-        {initial.id && <Concierge trip={displayed} jump={setChoice} />}
+        {initial.id && (
+          <Concierge
+            trip={displayed}
+            jump={(day) => {
+              setFilter("all");
+              setChoice(day);
+            }}
+          />
+        )}
         {!pending && menu}
       </header>
       <Gallery
@@ -450,6 +462,8 @@ export function TripHeader({
         </details>
       </div>
       <Days
+        filter={filter}
+        setFilter={setFilter}
         start={start}
         end={end}
         selected={selected}

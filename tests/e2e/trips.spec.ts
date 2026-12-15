@@ -213,3 +213,81 @@ test("create from guest, persist, open day one, filter and protect cover", async
   expect((await client.get(path)).status()).toBe(404);
   expect((await client.get(path + "/cover")).status()).toBe(404);
 });
+
+test("member gallery, selected-day filter and read-only header", async ({
+  page,
+}) => {
+  const id = "10000000-0000-4000-8000-000000000099";
+  const path = "/api/trips/" + id;
+  const photo = await sharp({
+    create: { width: 60, height: 40, channels: 3, background: "teal" },
+  })
+    .png()
+    .toBuffer();
+  await page.route("**" + path + "/gallery?*", (route) =>
+    route.fulfill({ contentType: "image/png", body: photo }),
+  );
+  await page.route("**" + path, (route) =>
+    route.fulfill({
+      json: {
+        id,
+        owned: false,
+        travelers: ["Test traveler"],
+        city: "Chicago",
+        country: "United States",
+        timeZone: "America/Chicago",
+        startDate: "2026-12-24",
+        endDate: "2026-12-26",
+        emoji: "C",
+        hasImage: false,
+        gallery: ["one", "two"],
+        tracks: [
+          {
+            id: "cruise",
+            date: "2026-12-24",
+            time: "10:30",
+            kind: "activity",
+            title: "Architecture cruise",
+            status: "booked",
+          },
+          {
+            id: "lunch",
+            date: "2026-12-24",
+            time: "12:30",
+            kind: "restaurant",
+            title: "Lunch",
+            status: "pending",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/trips/" + id + "?date=2026-12-24&range=3");
+  await expect(page.getByRole("heading", { name: "Chicago" })).toBeAttached();
+  await expect(page.getByLabel("Start date")).toHaveCount(0);
+  await expect(page.getByLabel("Upload cover photo")).toHaveCount(0);
+  await page.getByRole("button", { name: "View all" }).click();
+  const gallery = page.getByRole("dialog", { name: "Cover gallery" });
+  await expect(gallery.getByText("1 / 3")).toBeVisible();
+  await gallery.getByRole("button", { name: "Next photo" }).click();
+  await expect(gallery.getByAltText("Trip photo 1")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(gallery.getByText("3 / 3")).toBeVisible();
+  await gallery.getByRole("button", { name: "Close gallery" }).click();
+  await expect(page.getByText("Lunch")).toBeVisible();
+  await page.getByLabel("Filter by booking status").selectOption("booked");
+  await expect(page.getByText("Architecture cruise")).toBeVisible();
+  await expect(page.getByText("Lunch")).toHaveCount(0);
+  await page
+    .getByRole("group", { name: "Trip days" })
+    .getByRole("button")
+    .last()
+    .click();
+  await expect(page).toHaveURL(/date=2026-12-26&range=3/);
+  await expect(
+    page.getByRole("link", { name: "Back to trips" }),
+  ).toHaveAttribute("href", "/trips?range=3");
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+  ).toBe(true);
+});
