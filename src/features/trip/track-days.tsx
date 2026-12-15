@@ -69,11 +69,11 @@ export function TrackDays({
         })}
         <button
           type="button"
-          className="flex shrink-0 items-center gap-2 rounded-xl border border-line px-3 text-xs font-medium"
+          className="flex w-28 shrink-0 items-center gap-1 rounded-xl border border-line px-2 text-xs font-medium"
           aria-expanded={calendar}
           onClick={() => open(!calendar)}
         >
-          <CalendarDays size={16} />
+          <CalendarDays className="shrink-0" size={16} />
           Select another day
         </button>
       </div>

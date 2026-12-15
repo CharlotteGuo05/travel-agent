@@ -144,8 +144,6 @@ function Editor({
     hotel = draft.kind === "hotel";
   const restaurant = draft.kind === "restaurant";
   const simple = restaurant || hotel;
-  const quick = simple && !base && !steps.includes("review");
-  const finish = quick && step === "time";
   const [resolving, resolve] = useState(false);
   const [fallback, warn] = useState(false);
   const lookup = useRef(0);
@@ -153,6 +151,8 @@ function Editor({
     "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal";
   const [steps, setSteps] = useState<Step[]>(track ? ["review"] : ["options"]);
   const step = steps[steps.length - 1];
+  const quick = simple && !base && !steps.includes("review");
+  const finish = quick && step === "time";
   const [options, setOptions] = useState<FlightInfo[]>([]);
   const [booking, setBooking] = useState<Booking>(emptyBooking);
   const [loaded, setLoaded] = useState(!track);
