@@ -1,4 +1,43 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { Client } from "pg";
+import {
+  digest,
+  issueToken,
+  encryptID,
+} from "../../src/lib/server/credentials";
+
+// Isolate editor fixtures from the rate-limited sign-up tests.
+async function fixtureAccounts() {
+  const { DATABASE_URL, USER_ID_KEY } = parseEnv(
+    readFileSync(".env.local", "utf8"),
+  );
+  if (
+    !DATABASE_URL ||
+    !/^postgresql:\/\/postgres:[a-f0-9]{64}@127\.0\.0\.1:54329\/postgres$/.test(
+      DATABASE_URL,
+    ) ||
+    !USER_ID_KEY
+  )
+    throw new Error("Use npm run db:up with a local test database.");
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    const accounts = [];
+    for (let i = 0; i < 2; i++) {
+      const userId = issueToken();
+      const { rows } = await db.query(
+        "insert into travel.users(user_id_hash,user_id_ciphertext) values ($1,$2) returning id",
+        [digest(userId), encryptID(userId, Buffer.from(USER_ID_KEY, "hex"))],
+      );
+      accounts.push({ userId, id: rows[0].id });
+    }
+    return accounts;
+  } finally {
+    await db.end();
+  }
+}
 test.skip(process.env.TEST_AUTH !== "1", "Needs local PostgreSQL");
 test.use({ trace: "off" });
 test("add all types, retry safely, edit and remove a Trip Track", async ({
@@ -9,7 +48,15 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   test.setTimeout(90000);
   const client = page.request,
     headers = { Origin: baseURL! };
-  expect((await client.post("/api/users", { headers })).status()).toBe(201);
+  const [owner, other] = await fixtureAccounts();
+  expect(
+    (
+      await client.post("/api/sessions", {
+        headers,
+        data: { userId: owner.userId },
+      })
+    ).status(),
+  ).toBe(200);
   const created = await client.post("/api/trips", {
     headers,
     multipart: {
@@ -85,7 +132,14 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   const flight = data.tracks[0];
   expect(flight.kind).toBe("flight");
   expect((await request.get(endpoint)).status()).toBe(401);
-  await request.post("/api/users", { headers });
+  expect(
+    (
+      await request.post("/api/sessions", {
+        headers,
+        data: { userId: other.userId },
+      })
+    ).status(),
+  ).toBe(200);
   expect(
     (
       await request.delete(endpoint + "/" + flight.id, {
