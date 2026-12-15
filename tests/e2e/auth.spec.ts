@@ -7,7 +7,7 @@ test.skip(process.env.TEST_AUTH !== "1", "Needs a local PostgreSQL instance");
 test.use({ trace: "off" });
 async function account(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Me", exact: true }).click();
+  await page.getByRole("link", { name: "Me", exact: true }).click();
 }
 test("an account survives browser restart and logout revokes only this device", async ({
   page,
@@ -46,7 +46,17 @@ test("an account survives browser restart and logout revokes only this device", 
     await input.fill("wrong");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("status")).toContainText("Check your UserID");
-    await input.fill(id);
+    await reopened
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await reopened.getByRole("button", { name: "Hide UserID" }).click();
+    await reopened.getByRole("button", { name: "Copy UserID" }).click();
+    await expect(reopened.getByRole("status")).toContainText("UserID copied");
+    const copied = await reopened.evaluate(() =>
+      navigator.clipboard.readText(),
+    );
+    expect(copied === id).toBe(true);
+    await input.fill(copied);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     await reopened.getByRole("button", { name: "Sign out" }).click();
@@ -88,6 +98,64 @@ test("rejects cross-origin writes and omits the credential from session reads", 
     ).status(),
   ).toBe(201);
   const profile = await request.get("/api/me");
-  expect(await profile.json()).toEqual({ displayName: "Traveler" });
+  expect(await profile.json()).toEqual({
+    displayName: "Traveler",
+    avatar: "Initials",
+  });
   expect(profile.headers()["cache-control"]).toContain("no-store");
+});
+
+test("updates the signed-in profile and keeps the UserID hidden on refresh", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  const headers = { Origin: baseURL! };
+  const data = { displayName: "Test traveler", avatar: "Sun" };
+  expect((await request.patch("/api/me", { headers, data })).status()).toBe(
+    401,
+  );
+  await page.goto("/me");
+  await page.getByRole("button", { name: "Create UserID" }).click();
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  const name = page.getByLabel("Display name");
+  await name.fill("   ");
+  await expect(
+    page.getByRole("button", { name: "Save changes" }),
+  ).toBeDisabled();
+  await name.fill("  Test traveler ");
+  await page.getByRole("button", { name: "Sun", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status")).toContainText("Profile saved");
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: data.displayName }),
+  ).toBeVisible();
+  await expect(page.getByRole("img", { name: "Sun avatar" })).toBeVisible();
+  await expect(page.getByText("No trips shared yet.")).toBeVisible();
+  await expect(page.getByText("No trips created yet.")).toBeVisible();
+  await expect(page.locator("code")).toHaveText("••••••••••••");
+  const client = page.context().request;
+  expect((await request.post("/api/users", { headers })).status()).toBe(201);
+  expect(await (await request.get("/api/me")).json()).toEqual({
+    displayName: "Traveler",
+    avatar: "Initials",
+  });
+  expect(
+    (
+      await client.patch("/api/me", {
+        headers,
+        data: { ...data, userId: "another" },
+      })
+    ).status(),
+  ).toBe(422);
+  expect(
+    (
+      await client.patch("/api/me", {
+        headers: { Origin: "https://example.org" },
+        data,
+      })
+    ).status(),
+  ).toBe(403);
+  expect(await (await client.get("/api/me")).json()).toEqual(data);
 });

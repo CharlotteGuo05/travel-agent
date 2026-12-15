@@ -1,15 +1,13 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { BriefcaseBusiness, UserRound } from "lucide-react";
 import { clsx } from "clsx";
 
 const destinations = { Trip: BriefcaseBusiness, Me: UserRound };
 type Tab = keyof typeof destinations;
-export function BottomNavigation({
-  active,
-  onSelect,
-}: {
-  active: Tab;
-  onSelect: (tab: Tab) => void;
-}) {
+export function BottomNavigation() {
+  const active = usePathname() === "/me" ? "Me" : "Trip";
   return (
     <nav
       aria-label="Main"
@@ -19,9 +17,9 @@ export function BottomNavigation({
         {(Object.keys(destinations) as Tab[]).map((name) => {
           const Icon = destinations[name];
           return (
-            <button
+            <Link
               key={name}
-              onClick={() => onSelect(name)}
+              href={name === "Trip" ? "/" : "/me"}
               aria-current={active === name ? "page" : undefined}
               className="flex min-h-12 min-w-24 flex-col items-center gap-1 text-xs font-semibold text-muted aria-current:text-accent"
             >
@@ -36,7 +34,7 @@ export function BottomNavigation({
                 <Icon size={20} />
               </span>
               {name}
-            </button>
+            </Link>
           );
         })}
       </div>
