@@ -101,6 +101,15 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await panel.getByLabel("New comment").fill("Visit the park?");
   await panel.getByRole("button", { name: "Post" }).click();
   await expect(panel.getByText("Visit the park?")).toBeVisible();
+  const list = panel.locator("[data-comment-list]");
+  const box = panel.getByLabel("New comment");
+  await expect
+    .poll(async () => {
+      const a = await list.boundingBox(),
+        b = await box.boundingBox();
+      return !!a && !!b && a.y + a.height <= b.y;
+    })
+    .toBe(true);
   await panel.getByText("0 replies", { exact: false }).click();
   await panel.getByLabel("Reply", { exact: true }).fill("Before lunch");
   await panel.getByRole("button", { name: "Reply", exact: true }).click();

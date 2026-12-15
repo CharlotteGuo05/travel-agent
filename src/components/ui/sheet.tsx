@@ -9,6 +9,7 @@ type Props = {
   description: string;
   trigger: ReactNode;
   children: ReactNode;
+  fill?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -17,6 +18,7 @@ export function BottomSheet({
   title,
   description,
   children,
+  fill = false,
   ...props
 }: Props) {
   return (
@@ -25,7 +27,11 @@ export function BottomSheet({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-20 bg-ink/45" />
         <Dialog.Content className="safe-bottom fixed inset-x-0 bottom-0 z-30 mx-auto max-h-[90dvh] max-w-lg overflow-y-auto rounded-t-3xl bg-surface shadow-xl">
-          <div className="p-gutter">
+          <div
+            className={
+              fill ? "flex h-[min(80dvh,44rem)] flex-col p-gutter" : "p-gutter"
+            }
+          >
             <div className="flex items-center justify-between">
               <Dialog.Title className="text-xl font-bold">{title}</Dialog.Title>
               <Dialog.Close asChild>

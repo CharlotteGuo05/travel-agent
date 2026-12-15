@@ -99,7 +99,7 @@ export function Comments({ trip }: { trip: Trip }) {
           disabled={busy}
           maxLength={4000}
           rows={2}
-          className="min-w-0 flex-1 rounded-xl border border-line p-3 text-base"
+          className="max-h-[18dvh] min-w-0 flex-1 rounded-xl border border-line p-3 text-base"
           value={value}
           onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
         />
@@ -152,57 +152,69 @@ export function Comments({ trip }: { trip: Trip }) {
         </p>
       )}
       {busy && <p role="status">Syncing…</p>}
-      {!resolved && composer("new")}
-      {threads?.length === 0 && (
-        <p className="my-5 text-sm text-muted">
-          {resolved ? "No resolved comments." : "No unresolved comments."}
-        </p>
-      )}
-      {threads?.map((t) => {
-        return (
-          <article
-            key={t.id}
-            className="mt-4 border-t border-line py-4 text-sm"
-          >
-            <div className="mb-2 flex items-center justify-end gap-2">
-              <button
-                aria-pressed={resolved}
-                disabled={busy || !t.manage}
-                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-canvas px-3 text-xs font-semibold text-muted enabled:hover:ring-1 enabled:hover:ring-accent aria-pressed:bg-mint aria-pressed:text-accent"
-                onClick={() => refresh(resolved ? "reopen" : "resolved", t.id)}
-              >
-                {resolved && <Check size={14} />}
-                {resolved ? "Resolved" : "Unresolved"}
-              </button>
-            </div>
-            <Message note={t} />
-            <details className="mt-3">
-              <summary className="cursor-pointer font-semibold">
-                {t.replies.length}{" "}
-                {t.replies.length === 1 ? "reply" : "replies"}
-                {!resolved ? " · Reply" : ""}
-              </summary>
-              <div className="grid gap-3 border-l-2 border-mint pl-3">
-                {t.replies.map((reply, i) => (
-                  <Message note={reply} key={i} />
-                ))}
-                {!resolved && composer(t.id)}
+      <div
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        data-comment-list
+      >
+        {threads?.length === 0 && (
+          <p className="my-5 text-sm text-muted">
+            {resolved ? "No resolved comments." : "No unresolved comments."}
+          </p>
+        )}
+        {threads?.map((t) => {
+          return (
+            <article
+              key={t.id}
+              className="mt-4 border-t border-line py-4 text-sm"
+            >
+              <div className="mb-2 flex items-center justify-end gap-2">
+                <button
+                  aria-pressed={resolved}
+                  disabled={busy || !t.manage}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-canvas px-3 text-xs font-semibold text-muted enabled:hover:ring-1 enabled:hover:ring-accent aria-pressed:bg-mint aria-pressed:text-accent"
+                  onClick={() =>
+                    refresh(resolved ? "reopen" : "resolved", t.id)
+                  }
+                >
+                  {resolved && <Check size={14} />}
+                  {resolved ? "Resolved" : "Unresolved"}
+                </button>
               </div>
-            </details>
-            {resolved && (
-              <p className="mt-2 text-xs text-muted">
-                Resolved by {t.resolver} ·{" "}
-                {new Date(t.resolved).toLocaleString()}
-              </p>
-            )}
-          </article>
-        );
-      })}
+              <Message note={t} />
+              <details className="mt-3">
+                <summary className="cursor-pointer font-semibold">
+                  {t.replies.length}{" "}
+                  {t.replies.length === 1 ? "reply" : "replies"}
+                  {!resolved ? " · Reply" : ""}
+                </summary>
+                <div className="grid gap-3 border-l-2 border-mint pl-3">
+                  {t.replies.map((reply, i) => (
+                    <Message note={reply} key={i} />
+                  ))}
+                  {!resolved && composer(t.id)}
+                </div>
+              </details>
+              {resolved && (
+                <p className="mt-2 text-xs text-muted">
+                  Resolved by {t.resolver} ·{" "}
+                  {new Date(t.resolved).toLocaleString()}
+                </p>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {!resolved && (
+        <div className="shrink-0 border-t border-line bg-surface">
+          {composer("new")}
+        </div>
+      )}
     </>
   );
   if (!desktop)
     return (
       <BottomSheet
+        fill
         title="Comments"
         description="Comments for this trip"
         trigger={trigger}
@@ -219,7 +231,7 @@ export function Comments({ trip }: { trip: Trip }) {
         <aside
           data-comments
           aria-label="Comments"
-          className="fixed top-0 right-0 bottom-24 z-10 overflow-y-auto border-l border-line bg-surface px-6 pb-8 text-left"
+          className="fixed top-0 right-0 bottom-24 z-10 flex flex-col border-l border-line bg-surface px-6 pb-3 text-left"
         >
           <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-surface py-4">
             <h2 className="text-xl font-semibold">Comments</h2>
