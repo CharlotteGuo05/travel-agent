@@ -80,3 +80,9 @@ Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Me
 The gallery reads ordinary photos from existing Trip Track attachments, sorted by itinerary order. An attachment with only_me visibility is available only to its uploader while they still have access to the Trip. The server checks membership again for each image. Cover uploads continue to use the local database without extra configuration.
 
 For private Supabase Storage photos, set SUPABASE_URL (HTTPS project origin), SUPABASE_SERVICE_ROLE_KEY and TRIP_PHOTO_BUCKET on the server only. Store bucket-relative paths in object_path. Do not expose the service key to the browser. Trip Track photo uploads are separate work. The gallery accepts JPEG, PNG and WebP up to 10 MB and 25 MP.
+
+## Trip Track editor
+
+Open a saved Trip and choose a day. Owners and editors can use **Add to Trip** above the day pills. Start with a name and date for an untimed activity. Flights require both local times and time zones. Hotels require a later check-out date. Use the card’s ellipsis to edit or delete the plan. Deleting a Trip Track does not cancel a reservation.
+
+The editor retains input on failure. A repeated creation request uses the same ID. A stale edit shows the latest version and preserves your draft. Trip Track attachments and booking links belong to the separate attachments feature.

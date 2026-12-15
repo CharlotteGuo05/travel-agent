@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveDestinations } from "./places";
 import { discussion } from "./discussion";
 import { photos, galleryPhoto } from "./gallery";
+import { tracks, trackJSON } from "./tracks";
 import sharp from "sharp";
 import { database } from "./database";
 import { settings, result, withSession } from "./auth";
@@ -126,7 +127,8 @@ export async function tripRequest(
   request: NextRequest,
   id?: string,
   cover = false,
-  mode?: "discussion" | "gallery",
+  mode?: "discussion" | "gallery" | "tracks",
+  trackId?: string,
 ) {
   try {
     if (
@@ -142,6 +144,8 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "tracks")
+      return await tracks(request, hash, id, trackId);
     if (id && mode === "discussion") return await discussion(request, hash, id);
     if (id && mode === "gallery")
       return await galleryPhoto(
@@ -197,7 +201,8 @@ export async function tripRequest(
    id
      ? `array(select a.id ${photos} order by x.local_date,x.starts_at nulls last,x.created_at,x.id,a.id) as gallery,
  (select count(*)::int from travel.threads h where h.trip_id=t.id and h.resolution is null) as "openCount",
- coalesce((select json_agg(json_build_object('id',x.id,'title',x.title,'date',x.local_date,'kind',x.kind,'status',x.status,'location',x.location,'time',to_char(x.starts_at at time zone x.time_zone,'HH24:MI')) order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks,`
+ (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor')) as "canEditTracks",
+ coalesce((select json_agg(${trackJSON} order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks,`
      : ""
  }
 
