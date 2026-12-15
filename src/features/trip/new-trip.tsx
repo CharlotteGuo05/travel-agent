@@ -431,7 +431,7 @@ export function TripHeader({
           </button>
         </p>
       )}
-      <div className="glass-widget relative z-[2] mt-4 rounded-3xl px-4 py-2">
+      <div className="relative z-[2] mt-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <h1 className="sr-only">
@@ -567,7 +567,7 @@ export function TripHeader({
           <span>
             {nights} {nights === 1 ? "night" : "nights"}
           </span>
-          <details className="relative">
+          <details className="relative max-sm:basis-full">
             <summary className="flex cursor-pointer items-center gap-1">
               <span className="glass-pill rounded-full bg-orange-50 p-1 text-[10px] font-bold text-ink">
                 {trip.travelers[0]?.slice(0, 2).toUpperCase()}
@@ -580,7 +580,7 @@ export function TripHeader({
               {trip.travelers.length}{" "}
               {trip.travelers.length === 1 ? "traveler" : "travelers"}
             </summary>
-            <p className="glass absolute right-0 z-10 w-40 rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
+            <p className="glass absolute left-0 z-10 w-40 sm:right-0 sm:left-auto rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
               {trip.travelers.join(", ")}
             </p>
           </details>
