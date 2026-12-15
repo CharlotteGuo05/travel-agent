@@ -53,3 +53,9 @@ See [AGENTS.md](AGENTS.md) for terminology, branch conventions and review expect
 With Docker running, use `bash supabase/tests/run.sh` from the repository root. The script starts an isolated PostgreSQL 17 container, creates stand-ins for Supabase roles, applies migrations in filename order, loads fictional fixtures, runs SQL assertions and removes the container. No Supabase account or environment variables are needed.
 
 See [database notes](supabase/README.md) for access rules, migration boundaries and expected write behavior.
+
+## Me
+
+Go to [Me](http://localhost:3000/me) to edit your display name and choose initials, a travel icon or a single emoji. Changes follow your account across devices. Only the active session can update its own profile. Display names are visible to companions, so keep credentials out of them.
+
+The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Trip creation and invitations are separate features.

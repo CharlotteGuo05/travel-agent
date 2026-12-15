@@ -23,9 +23,9 @@ test("guest sign-in opens Me and returning to Trip keeps the list empty", async 
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: "Sign in" }).click();
   await expect(page.getByLabel("UserID", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Trip", exact: true }).click();
+  await page.getByRole("link", { name: "Trip", exact: true }).click();
   await expect(page.getByText("Your trips will appear here.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeInViewport();
 });

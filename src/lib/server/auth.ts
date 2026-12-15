@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { listMyTrips, publicProfile, updateProfile } from "./profile";
 import { database } from "./database";
 import {
   decryptID,
@@ -48,7 +49,8 @@ function withSession(response: NextResponse, token: string) {
   });
   return response;
 }
-type Action = "create" | "login" | "logout" | "current" | "reveal";
+type Action =
+  "create" | "login" | "logout" | "current" | "reveal" | "profile" | "trips";
 export function handler(action: Action) {
   return async (request: NextRequest) => {
     try {
@@ -72,6 +74,28 @@ export function handler(action: Action) {
           );
         return withSession(result({ signedIn: false }), "");
       }
+      if (action === "profile" || action === "trips") {
+        if (!hash) return result({ error: "Signed out." }, 401);
+        if (
+          action === "profile" &&
+          request.headers.get("content-type")?.split(";")[0] !==
+            "application/json"
+        )
+          return result({ error: "Expected JSON." }, 415);
+        const data =
+          action === "trips"
+            ? await listMyTrips(hash)
+            : await updateProfile(hash, await request.json().catch(() => null));
+        if (data === null)
+          return result(
+            {
+              error:
+                "Choose an avatar and enter a display name of 1–40 characters.",
+            },
+            422,
+          );
+        return data ? result(data) : result({ error: "Signed out." }, 401);
+      }
       if (action === "current" || action === "reveal") {
         if (!hash) return result({ error: "Signed out." }, 401);
         if (action === "reveal") {
@@ -93,11 +117,11 @@ where s.token_hash=$1 and s.revoked_at is null and s.expires_at>now()`,
         } = await database().query(
           `update travel.sessions s set expires_at=now()+interval '30 days'
 from travel.users u where s.token_hash=$1 and s.user_id=u.id
-and s.revoked_at is null and s.expires_at>now() returning u.display_name`,
+and s.revoked_at is null and s.expires_at>now() returning u.display_name,u.avatar_path`,
           [hash],
         );
         if (!user || !token) return result({ error: "Signed out." }, 401);
-        return withSession(result({ displayName: user.display_name }), token);
+        return withSession(result(publicProfile(user)), token);
       }
       if (!(await allowAttempt(request, action)))
         return result(
@@ -115,17 +139,13 @@ and s.revoked_at is null and s.expires_at>now() returning u.display_name`,
         const {
           rows: [user],
         } = await database().query(
-          `with matched as (select id, display_name from travel.users where user_id_hash=$1),
+          `with matched as (select id, display_name, avatar_path from travel.users where user_id_hash=$1),
 created as (insert into travel.sessions (token_hash,user_id,expires_at)
 select $2,id,now()+interval '30 days' from matched returning user_id)
-select display_name from matched join created on matched.id=created.user_id`,
+select display_name, avatar_path from matched join created on matched.id=created.user_id`,
           [digest(id), digest(session)],
         );
-        if (user)
-          return withSession(
-            result({ displayName: user.display_name }),
-            session,
-          );
+        if (user) return withSession(result(publicProfile(user)), session);
       }
       return result({ error: "Check your UserID and try again." }, 401);
     } catch {
@@ -144,12 +164,16 @@ async function createUser(key: Buffer) {
     const inserted = await database().query(
       `with account as (
 insert into travel.users (user_id_hash,user_id_ciphertext)
-values ($1,$2) on conflict (user_id_hash) do nothing returning id)
+values ($1,$2) on conflict (user_id_hash) do nothing returning id,display_name,avatar_path), added as (
 insert into travel.sessions (token_hash,user_id,expires_at)
-select $3,id,now()+interval '30 days' from account`,
+select $3,id,now()+interval '30 days' from account returning user_id) select display_name,avatar_path from account join added on account.id=added.user_id`,
       [digest(userId), encryptID(userId, key), digest(session)],
     );
-    if (inserted.rowCount) return withSession(result({ userId }, 201), session);
+    if (inserted.rowCount)
+      return withSession(
+        result({ userId, ...publicProfile(inserted.rows[0]) }, 201),
+        session,
+      );
   }
   return result({ error: "Could not create a UserID." }, 503);
 }

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Luggage, PlaneTakeoff } from "lucide-react";
-import { BottomNavigation } from "../components/ui/navigation";
+import { Luggage } from "lucide-react";
+import Link from "next/link";
 import { Button } from "../components/ui/primitives";
-import { Account } from "../features/auth/account";
 
-function TripList({ openAccount }: { openAccount: () => void }) {
+export default function Home() {
   const [guest, setGuest] = useState(false);
 
   useEffect(() => {
@@ -28,27 +27,12 @@ function TripList({ openAccount }: { openAccount: () => void }) {
           <Luggage size={34} aria-hidden="true" />
         </span>
         <p className="text-muted">Your trips will appear here.</p>
-        {guest && <Button onClick={openAccount}>Sign in</Button>}
+        {guest && (
+          <Button asChild>
+            <Link href="/me">Sign in</Link>
+          </Button>
+        )}
       </div>
     </section>
-  );
-}
-
-export default function Home() {
-  const [tab, setTab] = useState<"Trip" | "Me">("Trip");
-  return (
-    <>
-      <header className="mx-auto flex max-w-5xl items-center gap-2 px-gutter py-5 font-bold tracking-tight">
-        <PlaneTakeoff className="text-accent" aria-hidden="true" /> Travel Agent
-      </header>
-      <main className="mx-auto max-w-5xl px-gutter pb-[calc(6rem+env(safe-area-inset-bottom))]">
-        {tab === "Trip" ? (
-          <TripList openAccount={() => setTab("Me")} />
-        ) : (
-          <Account />
-        )}
-      </main>
-      <BottomNavigation active={tab} onSelect={setTab} />
-    </>
   );
 }
