@@ -199,7 +199,25 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
         buffer: Buffer.from("%PDF-1.4 test"),
       });
       await expect(dialog.getByText("Remove test.pdf")).toBeVisible();
-      await click("Share test.pdf with trip members");
+      const visibility = (name: string) =>
+        dialog.getByRole("group", {
+          name: "Visibility for " + name,
+          exact: true,
+        });
+      const choose = async (name: string, shared: boolean) => {
+        const group = visibility(name);
+        const me = group.getByRole("button", { name: "Only me" });
+        const members = group.getByRole("button", { name: "Trip members" });
+        await (shared ? members : me).click();
+        await expect(me).toHaveAttribute("aria-pressed", String(!shared));
+        await expect(members).toHaveAttribute("aria-pressed", String(shared));
+      };
+      await expect(
+        visibility("test.pdf").getByRole("button", { name: "Only me" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await choose("test.pdf", true);
+      await choose("test.pdf", false);
+      await choose("test.pdf", true);
       const image = await sharp({
         create: { width: 20, height: 20, channels: 3, background: "white" },
       })
@@ -214,8 +232,8 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       );
       await field("Type of qr.png").selectOption("qr");
       await field("Type of park.png").selectOption("photo");
-      await click("Share qr.png with trip members");
-      await click("Share park.png with trip members");
+      await choose("qr.png", true);
+      await choose("park.png", true);
       await click("Continue");
     } else {
       if (kind === "Activity") {

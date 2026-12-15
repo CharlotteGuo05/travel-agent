@@ -91,7 +91,7 @@ The editor retains input on failure. A repeated creation request uses the same I
 
 Run `npm run db:up` to apply `20261215000700_booking_photos.sql` before starting the app. Keep USER_ID_KEY stable. Existing single-file bookings remain private. The encrypted per-user booking holds up to eight files (3 MB combined), confirmation number, HTTPS booking link and personal Gmail message link. Deleting the Track cascades to bookings and gallery handles.
 
-From Booking details, attach PDFs or images. Label images as Ticket, QR code or Photo. Only explicitly labeled photos appear in the gallery. Only me is the default. Tap the pill on each item to share with Trip members. Anyone with a downloaded copy can keep it. Removing membership blocks new requests. Attachments here are uploaded separately, never read from Gmail.
+From Booking details, attach PDFs or images. Label images as Ticket, QR code or Photo. Only explicitly labeled photos appear in the gallery. Only me is the default. Select Only me or Trip members side by side. The blue pill shows the active choice for each item. Anyone with a downloaded copy can keep it. Removing membership blocks new requests. Attachments here are uploaded separately, never read from Gmail.
 
 Open a message in Gmail on the web, copy the full mail.google.com URL and paste it in Gmail link. Open Gmail uses a standard HTTPS link with no referrer. The OS may open an associated app or the web page. Sign in with the correct Google account there. The app does not request Gmail OAuth, verify mailbox ownership or sync email. Only the Travel Agent account that saved the link receives it. Other members see a notice and explicitly shared items. Preview responses are private and uncached.
 

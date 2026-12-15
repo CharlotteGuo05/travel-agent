@@ -11,15 +11,23 @@ function Visibility({
   change: (v: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={"Share " + label + " with trip members"}
-      aria-pressed={!!shared}
-      className="glass-pill min-h-11 justify-self-start rounded-full px-4 text-xs"
-      onClick={() => change(!shared)}
+    <div
+      role="group"
+      aria-label={"Visibility for " + label}
+      className="grid min-w-0 grid-cols-2 gap-2"
     >
-      {shared ? "Trip members" : "Only me"}
-    </button>
+      {["Only me", "Trip members"].map((option, i) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={Boolean(shared) === (i === 1)}
+          className="glass-pill min-h-11 rounded-full px-2 text-xs font-medium text-muted"
+          onClick={() => change(i === 1)}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
   );
 }
 function read(file: File) {
@@ -94,8 +102,7 @@ export function BookingFields({
   return (
     <>
       <p className="text-sm text-muted">
-        Tap Only me to share an item with trip members. Downloaded copies cannot
-        be recalled.
+        Choose who can see each item. Downloaded copies cannot be recalled.
       </p>
       <label className="text-sm font-medium">
         Confirmation number
