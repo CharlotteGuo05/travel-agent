@@ -93,7 +93,7 @@ function Days({
       </h2>
       {(editable || tracks.length > 0) && (
         <div className="mt-4 flex items-center gap-2">
-          <label className="relative grid size-11 place-items-center rounded-full bg-neutral-pill focus-within:ring-2">
+          <label className="glass-pill relative grid size-11 place-items-center rounded-full bg-neutral-pill focus-within:ring-2">
             <SlidersHorizontal size={16} />
             <select
               aria-label="Filter by booking status"
@@ -109,7 +109,7 @@ function Days({
           {filter !== "all" && (
             <button
               onClick={() => setFilter("all")}
-              className="rounded-full bg-mint px-3 py-1 text-sm capitalize"
+              className="glass-pill rounded-full bg-mint px-3 py-1 text-sm capitalize"
             >
               {filter} ×
             </button>
@@ -120,7 +120,7 @@ function Days({
       <div
         aria-label="Trip days"
         role="group"
-        className="relative mt-5 flex gap-2 overflow-x-auto pb-2"
+        className="relative mt-3 flex gap-2 overflow-x-auto py-2 px-1 -mx-1"
       >
         {Array.from({ length: Math.min(90, count) }, (_, i) => {
           const day = new Date(Date.parse(start) + (offset + i) * 86400000)
@@ -238,7 +238,7 @@ function Days({
                     </>
                   )}
                   <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
-                  <div className="relative rounded-2xl border border-line bg-white p-4 shadow-card">
+                  <div className="glass-widget relative rounded-[22px] p-4">
                     <TrackPreview tripId={tripId} track={t} event={event} />
                     <div className="flex items-center gap-2 text-label text-muted capitalize">
                       <Icon size={17} className="shrink-0 text-accent" />
@@ -247,9 +247,9 @@ function Days({
                       </span>
                       <span
                         className={
-                          "ml-auto rounded-full px-2 py-1 " +
+                          "glass-pill ml-auto rounded-full px-2 py-1 " +
                           (t.status === "booked"
-                            ? "bg-emerald-50 text-emerald-800"
+                            ? "booked bg-emerald-50 text-emerald-800"
                             : "bg-neutral-pill text-muted")
                         }
                       >
@@ -432,143 +432,148 @@ export function TripHeader({
           </button>
         </p>
       )}
-      <div className="mt-5 flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <h1 className="sr-only">
-            {cities.map((c) => c.city).join(" → ") || trip.city || "New Trip"}
-          </h1>
-          {rows.map((city, i) => (
-            <div
-              className="flex items-center"
-              key={(city?.cityId ?? "empty") + "-" + i}
-            >
-              <div className="min-w-0 flex-1">
-                {owned ? (
-                  <CityDropdown
-                    city={city}
-                    legacy={legacy}
-                    onChange={(value) => {
+      <div className="glass-widget relative z-[2] mt-4 rounded-3xl px-4 py-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h1 className="sr-only">
+              {cities.map((c) => c.city).join(" → ") || trip.city || "New Trip"}
+            </h1>
+            {rows.map((city, i) => (
+              <div
+                className="flex items-center"
+                key={(city?.cityId ?? "empty") + "-" + i}
+              >
+                <div className="min-w-0 flex-1">
+                  {owned ? (
+                    <CityDropdown
+                      city={city}
+                      legacy={legacy}
+                      onChange={(value) => {
+                        const changed = [...cities];
+                        changed[i] = value;
+                        places(changed);
+                      }}
+                    />
+                  ) : (
+                    <p className="text-[28px] leading-[34px] font-semibold">
+                      {city
+                        ? city.city + ", " + city.country
+                        : legacy || "Untitled Trip"}
+                    </p>
+                  )}
+                </div>
+                {owned && i > 0 && city && (
+                  <button
+                    className="grid size-11 place-items-center"
+                    aria-label={"Move city " + (i + 1) + " up"}
+                    onClick={() => {
                       const changed = [...cities];
-                      changed[i] = value;
+                      changed.splice(i, 1);
+                      changed.splice(i - 1, 0, city);
                       places(changed);
                     }}
-                  />
-                ) : (
-                  <p className="text-[28px] leading-[34px] font-semibold">
-                    {city
-                      ? city.city + ", " + city.country
-                      : legacy || "Untitled Trip"}
-                  </p>
+                  >
+                    <ArrowUp size={15} />
+                  </button>
+                )}
+                {owned && (cities.length > 1 || (!city && extra)) && (
+                  <button
+                    className="grid size-11 place-items-center"
+                    aria-label={"Remove city " + (i + 1)}
+                    onClick={() =>
+                      city
+                        ? places(cities.filter((_, j) => j !== i))
+                        : setExtra(false)
+                    }
+                  >
+                    <X size={15} />
+                  </button>
                 )}
               </div>
-              {owned && i > 0 && city && (
-                <button
-                  className="grid size-11 place-items-center"
-                  aria-label={"Move city " + (i + 1) + " up"}
-                  onClick={() => {
-                    const changed = [...cities];
-                    changed.splice(i, 1);
-                    changed.splice(i - 1, 0, city);
-                    places(changed);
-                  }}
-                >
-                  <ArrowUp size={15} />
-                </button>
-              )}
-              {owned && (cities.length > 1 || (!city && extra)) && (
-                <button
-                  className="grid size-11 place-items-center"
-                  aria-label={"Remove city " + (i + 1)}
-                  onClick={() =>
-                    city
-                      ? places(cities.filter((_, j) => j !== i))
-                      : setExtra(false)
-                  }
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-          ))}
-          {owned && cities.length > 0 && !extra && (
-            <button
-              className="min-h-11 text-label text-accent hover:underline"
-              onClick={() => setExtra(true)}
-            >
-              more
-            </button>
-          )}
-        </div>
-        <span className="mt-1 shrink-0 rounded-full bg-neutral-pill px-3 py-2 text-xs font-semibold">
-          {status(trip, today)}
-        </span>
-      </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted">
-        <div className="flex items-center gap-1">
-          <CalendarDays size={14} />
-          {[start, end].map((day, i) => (
-            <label
-              key={i}
-              className="relative inline-flex min-h-11 items-center focus-within:ring-2"
-            >
-              {i ? " – " : ""}
-              {i && start.slice(0, 7) === end.slice(0, 7)
-                ? Number(day.slice(-2)) + ", " + day.slice(0, 4)
-                : fmt(day, {
-                    month: "short",
-                    day: "numeric",
-                    year:
-                      i || start.slice(0, 4) !== end.slice(0, 4)
-                        ? "numeric"
-                        : undefined,
-                  })}
-              {owned && (
-                <input
-                  aria-label={i ? "End date" : "Start date"}
-                  type="date"
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  value={day}
-                  onClick={(e) => e.currentTarget.showPicker?.()}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (!validDate(val)) return;
-                    setChoice(
-                      selected >= (i ? start : val) &&
-                        selected <= (i ? val : end)
-                        ? selected
-                        : val,
-                    );
-                    update(
-                      i
-                        ? { endDate: val, startDate: val < start ? val : start }
-                        : { startDate: val, endDate: val > end ? val : end },
-                    );
-                  }}
-                />
-              )}
-            </label>
-          ))}
-        </div>
-        <span>
-          {nights} {nights === 1 ? "night" : "nights"}
-        </span>
-        <details className="relative">
-          <summary className="flex cursor-pointer items-center gap-1">
-            <span className="rounded-full bg-orange-50 p-1 text-[10px] font-bold text-ink">
-              {trip.travelers[0]?.slice(0, 2).toUpperCase()}
-            </span>
-            {trip.travelers.length > 1 && (
-              <span className="-ml-2 rounded-full bg-canvas p-1 text-[10px]">
-                +{trip.travelers.length - 1}
-              </span>
+            ))}
+            {owned && cities.length > 0 && !extra && (
+              <button
+                className="min-h-11 text-label text-accent hover:underline"
+                onClick={() => setExtra(true)}
+              >
+                more
+              </button>
             )}
-            {trip.travelers.length}{" "}
-            {trip.travelers.length === 1 ? "traveler" : "travelers"}
-          </summary>
-          <p className="absolute right-0 z-10 w-40 rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
-            {trip.travelers.join(", ")}
-          </p>
-        </details>
+          </div>
+          <span className="glass-pill mt-1 shrink-0 rounded-full bg-neutral-pill px-3 py-2 text-xs font-semibold">
+            {status(trip, today)}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted">
+          <div className="flex items-center gap-1">
+            <CalendarDays size={14} />
+            {[start, end].map((day, i) => (
+              <label
+                key={i}
+                className="relative inline-flex min-h-11 items-center focus-within:ring-2"
+              >
+                {i ? " – " : ""}
+                {i && start.slice(0, 7) === end.slice(0, 7)
+                  ? Number(day.slice(-2)) + ", " + day.slice(0, 4)
+                  : fmt(day, {
+                      month: "short",
+                      day: "numeric",
+                      year:
+                        i || start.slice(0, 4) !== end.slice(0, 4)
+                          ? "numeric"
+                          : undefined,
+                    })}
+                {owned && (
+                  <input
+                    aria-label={i ? "End date" : "Start date"}
+                    type="date"
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    value={day}
+                    onClick={(e) => e.currentTarget.showPicker?.()}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!validDate(val)) return;
+                      setChoice(
+                        selected >= (i ? start : val) &&
+                          selected <= (i ? val : end)
+                          ? selected
+                          : val,
+                      );
+                      update(
+                        i
+                          ? {
+                              endDate: val,
+                              startDate: val < start ? val : start,
+                            }
+                          : { startDate: val, endDate: val > end ? val : end },
+                      );
+                    }}
+                  />
+                )}
+              </label>
+            ))}
+          </div>
+          <span>
+            {nights} {nights === 1 ? "night" : "nights"}
+          </span>
+          <details className="relative">
+            <summary className="flex cursor-pointer items-center gap-1">
+              <span className="glass-pill rounded-full bg-orange-50 p-1 text-[10px] font-bold text-ink">
+                {trip.travelers[0]?.slice(0, 2).toUpperCase()}
+              </span>
+              {trip.travelers.length > 1 && (
+                <span className="glass-pill -ml-2 rounded-full bg-canvas p-1 text-[10px]">
+                  +{trip.travelers.length - 1}
+                </span>
+              )}
+              {trip.travelers.length}{" "}
+              {trip.travelers.length === 1 ? "traveler" : "travelers"}
+            </summary>
+            <p className="glass absolute right-0 z-10 w-40 rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
+              {trip.travelers.join(", ")}
+            </p>
+          </details>
+        </div>
       </div>
       <Days
         cities={cities}

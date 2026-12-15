@@ -25,8 +25,8 @@ export function BottomSheet({
     <Dialog.Root {...props}>
       <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-20 bg-ink/45" />
-        <Dialog.Content className="safe-bottom pop-in fixed inset-x-0 bottom-0 z-30 mx-auto max-h-[90dvh] max-w-lg overflow-y-auto rounded-t-3xl bg-surface shadow-xl">
+        <Dialog.Overlay className="fixed inset-0 z-20 bg-ink/25" />
+        <Dialog.Content className="glass glass-sheet safe-bottom pop-in fixed inset-x-0 bottom-0 z-30 mx-auto max-h-[90dvh] max-w-lg overflow-y-auto rounded-t-3xl bg-surface shadow-xl">
           <div
             className={
               fill ? "flex h-[min(80dvh,44rem)] flex-col p-gutter" : "p-gutter"

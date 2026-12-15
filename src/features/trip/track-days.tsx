@@ -69,7 +69,7 @@ export function TrackDays({
         })}
         <button
           type="button"
-          className="flex w-28 shrink-0 items-center gap-1 rounded-xl border border-line px-2 text-xs font-medium"
+          className="glass-pill flex w-28 shrink-0 items-center gap-1 rounded-xl border border-line px-2 text-xs font-medium"
           aria-expanded={calendar}
           onClick={() => open(!calendar)}
         >

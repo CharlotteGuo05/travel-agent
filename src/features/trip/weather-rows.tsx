@@ -126,7 +126,10 @@ export function WeatherRows({
   const [open, setOpen] = useState(false);
   if (!cities.length) return null;
   return (
-    <section aria-label="Weather" className="mt-2 border-y border-line">
+    <section
+      aria-label="Weather"
+      className="glass-widget mt-2 rounded-3xl px-4"
+    >
       <div className="flex items-center justify-between gap-2 text-xs text-muted">
         <button
           type="button"
@@ -147,7 +150,10 @@ export function WeatherRows({
         </a>
       </div>
       {open && (
-        <div aria-live="polite" className="divide-y divide-line">
+        <div
+          aria-live="polite"
+          className="divide-y divide-line border-t border-line pb-1"
+        >
           {cities.map((city) => (
             <Row
               key={city.cityId + ":" + city.timeZone}

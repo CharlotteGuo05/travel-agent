@@ -169,7 +169,7 @@ export function Account({ resume = false }: { resume?: boolean }) {
               Keep this in a password manager. Lost UserIDs can’t be recovered
               after signing out everywhere.
             </p>
-            <div className="flex items-center gap-2 rounded-xl bg-neutral-pill px-3 py-1">
+            <div className="flex items-center gap-2 glass-pill rounded-xl bg-neutral-pill px-3 py-1">
               <code className="min-w-0 flex-1 select-all text-sm wrap-anywhere">
                 {visible || "••••••••••••"}
               </code>

@@ -19,7 +19,7 @@ export function EmojiPicker({
             aria-label={icon}
             aria-pressed={custom === icon}
             onClick={() => chooseEmoji(icon)}
-            className="min-h-11 rounded-xl border border-line text-2xl aria-pressed:border-accent aria-pressed:bg-mint"
+            className="glass-pill min-h-11 rounded-xl border border-line text-2xl aria-pressed:border-accent aria-pressed:bg-mint"
           >
             {icon}
           </button>

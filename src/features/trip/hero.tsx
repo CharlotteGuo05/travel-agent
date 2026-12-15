@@ -46,7 +46,7 @@ export function Hero({
   }
   return (
     <>
-      <div className="group relative grid min-h-0 place-items-center overflow-hidden bg-white text-6xl">
+      <div className="group relative grid min-h-0 place-items-center overflow-hidden sky-cover text-6xl">
         {src ? (
           <Image
             unoptimized

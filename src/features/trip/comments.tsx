@@ -171,7 +171,7 @@ export function Comments({ trip }: { trip: Trip }) {
                 <button
                   aria-pressed={resolved}
                   disabled={busy || !t.manage}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-full bg-neutral-pill px-3 text-xs font-semibold text-muted enabled:hover:ring-1 enabled:hover:ring-accent aria-pressed:bg-mint aria-pressed:text-accent"
+                  className="glass-pill inline-flex min-h-11 items-center gap-1 rounded-full bg-neutral-pill px-3 text-xs font-semibold text-muted enabled:hover:ring-1 enabled:hover:ring-accent aria-pressed:bg-mint aria-pressed:text-accent"
                   onClick={() =>
                     refresh(resolved ? "reopen" : "resolved", t.id)
                   }
@@ -205,7 +205,7 @@ export function Comments({ trip }: { trip: Trip }) {
         })}
       </div>
       {!resolved && (
-        <div className="shrink-0 border-t border-line bg-surface">
+        <div className="shrink-0 border-t border-line bg-transparent">
           {composer("new")}
         </div>
       )}
@@ -231,13 +231,13 @@ export function Comments({ trip }: { trip: Trip }) {
         <aside
           data-comments
           aria-label="Comments"
-          className="fixed top-0 right-0 bottom-24 z-10 flex flex-col border-l border-line bg-surface px-6 pb-3 text-left"
+          className="glass glass-sheet fixed top-0 right-0 bottom-24 z-10 flex flex-col border-l border-line bg-surface px-6 pb-3 text-left"
         >
-          <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-surface py-4">
+          <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-transparent py-4">
             <h2 className="text-xl font-semibold">Comments</h2>
             <button
               aria-label="Close"
-              className="grid size-11 place-items-center rounded-full bg-neutral-pill"
+              className="glass-pill grid size-11 place-items-center rounded-full bg-neutral-pill"
               onClick={() => toggle(false)}
             >
               <X size={18} />

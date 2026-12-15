@@ -7,7 +7,7 @@ import { dateRange, localDay, status, type Trip, type Filter } from "./model";
 
 export function Cover({ trip }: { trip: Trip }) {
   return (
-    <div className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-line bg-white text-3xl text-muted sm:size-20">
+    <div className="sky-cover relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-line bg-white text-3xl text-muted sm:size-20">
       {trip.hasImage ? (
         <Image
           alt=""

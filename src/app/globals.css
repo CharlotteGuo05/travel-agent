@@ -2,14 +2,14 @@
 
 @theme {
   --font-sans: "Inter", "Helvetica Neue", Arial, sans-serif;
-  --color-ink: #202124;
-  --color-muted: #606368;
-  --color-line: #e5e5e5;
+  --color-ink: #102b46;
+  --color-muted: #35526b;
+  --color-line: #afcfe4;
   --color-surface: #ffffff;
   --color-canvas: #ffffff;
-  --color-accent: #145cc5;
-  --color-mint: #edf3ff;
-  --color-neutral-pill: #f4f4f5;
+  --color-accent: #005e9e;
+  --color-mint: #d2efff;
+  --color-neutral-pill: #e7f5ff;
   --radius-card: 1.25rem;
   --shadow-card: 0 4px 16px rgb(0 0 0 / 5%);
   --text-label: 0.8125rem;
@@ -40,7 +40,7 @@
 }
 
 body:has([data-trip-detail]) {
-  background: var(--color-surface);
+  background: transparent;
   color: var(--color-ink);
 }
 body:has([data-trip-detail]) > header {
@@ -62,24 +62,127 @@ body:has([data-trip-detail]) main {
   }
 }
 
-.glass {
-  background: white;
-  border: 1px solid rgb(255 255 255 / 80%);
+/* Keep the sky stationary while the layers above it scroll. */
+body {
+  min-height: 100svh;
+  isolation: isolate;
+  background: #dff3ff;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 86% 42% at 5% 28%, #fff9 12%, transparent 77%),
+    radial-gradient(ellipse 92% 51% at 104% 42%, #76d8ff9e, transparent 66%),
+    radial-gradient(ellipse 110% 46% at 40% 112%, #7bbcffaa, transparent 85%),
+    radial-gradient(ellipse 80% 40% at -6% 66%, #86e7fb88, transparent 76%),
+    linear-gradient(
+      158deg,
+      #89ceff 0%,
+      #cdeeff 26%,
+      #f3faff 52%,
+      #c6eaff 74%,
+      #e9faff
+    );
+}
+.glass,
+.glass-widget,
+.glass-pill,
+.day-tile,
+.sky-action {
+  background: #f2faff;
+  border: 1px solid #ffffffcc;
   box-shadow:
-    inset 0 1px 0 white,
-    0 8px 24px rgb(0 0 0 / 9%);
+    inset 0 1px 1px #fff,
+    inset 0 -1px 2px #ffffffb3,
+    0 5px 18px #285f9414,
+    0 1px 3px #1641640a;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .glass {
-    background: linear-gradient(145deg, #ffffffee, #ffffffd6);
-    -webkit-backdrop-filter: blur(18px) saturate(100%);
-    backdrop-filter: blur(18px) saturate(100%);
+  .glass,
+  .glass-widget,
+  .glass-pill,
+  .day-tile {
+    background: linear-gradient(
+      143deg,
+      #ffffffdb 0%,
+      #ffffff62 45%,
+      #e8f7ff8a 76%,
+      #ffffffb8 100%
+    );
   }
-  .glass .glass {
-    background: white;
+  .glass,
+  .glass-widget {
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    backdrop-filter: blur(18px) saturate(135%);
+  }
+  .glass {
+    background: linear-gradient(145deg, #ffffffed, #e7f7ffbb 64%, #fffefeec);
+    box-shadow:
+      inset 0 1px 0 white,
+      inset 0 -2px 4px #ffffff87,
+      0 8px 26px #133d632b;
+  }
+  .glass .glass,
+  .glass .glass-widget,
+  .glass-widget .glass-widget {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .glass-pill,
+  .day-tile {
+    background: linear-gradient(155deg, #ffffffed, #fff6 52%, #deefff99);
+    box-shadow:
+      inset 0 1px 1px #fff,
+      inset 0 -2px 4px #ffffffa6,
+      0 2px 6px #28639914;
+  }
+  .glass-pill.booked {
+    background: linear-gradient(155deg, #edfff9, #90efce7a 68%, #b3ffed99);
+    color: #075f49;
+  }
+  .glass-sheet {
+    background: linear-gradient(148deg, #f8fdfff5, #d9f1ffeb 58%, #eefaffe8);
+  }
+}
+.sky-action,
+.day-tile[aria-pressed="true"],
+.glass-pill[aria-pressed="true"] {
+  background: linear-gradient(
+    157deg,
+    #bcf1ff 2%,
+    #69caff 49%,
+    #52b4fa 78%,
+    #93e2ff
+  );
+  color: #072f51;
+  border-color: #ddf7ff;
+  box-shadow:
+    inset 0 1px 2px white,
+    inset 0 -2px 5px #c1f0ffab,
+    0 4px 12px #1269af26;
+}
+@media (hover: hover) {
+  .sky-action:enabled:hover,
+  a.sky-action:hover,
+  .glass-pill:enabled:hover {
+    filter: brightness(1.04);
+  }
+}
+.glass-widget :is(input, textarea, select):focus-visible,
+.glass-sheet :is(input, textarea, select):focus-visible {
+  background-color: white;
+}
+.glass-sheet :is(input, textarea, select):not([type="file"]) {
+  background-color: #ffffffde;
+}
+.sky-cover {
+  background:
+    radial-gradient(ellipse at 18% 5%, #fff9, transparent 54%),
+    linear-gradient(145deg, #c9f5ff77, #83cfff77 55%, #ddfaff99);
 }
 .floating-nav {
   bottom: calc(12px + env(safe-area-inset-bottom));
@@ -96,16 +199,16 @@ html {
 .day-tile {
   outline-offset: -3px;
   position: relative;
-  background: white;
+  border-radius: 1rem;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
 .day-tile::after {
   content: "";
   position: absolute;
-  bottom: 0;
-  left: 25%;
-  width: 50%;
+  bottom: 3px;
+  left: 32%;
+  width: 36%;
   height: 3px;
   border-radius: 2px;
   background: currentColor;
@@ -116,7 +219,7 @@ html {
     transform 160ms;
 }
 .day-tile[aria-pressed="true"] {
-  color: var(--color-accent);
+  color: #072f51;
 }
 .day-tile[aria-pressed="true"]::after {
   opacity: 1;
@@ -144,7 +247,19 @@ html {
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  body::before {
+    display: none;
+  }
+  body,
   .glass,
+  .glass-widget,
+  .glass-pill,
+  .day-tile,
+  .sky-cover,
+  .sky-action,
+  .day-tile[aria-pressed="true"],
+  .glass-pill[aria-pressed="true"],
+  .glass-pill.booked,
   .glass .glass {
     background: Canvas;
     color: CanvasText;

@@ -10,9 +10,9 @@ const button = cva(
   {
     variants: {
       variant: {
-        primary: "bg-accent text-white hover:bg-[#10499b]",
-        secondary: "bg-neutral-pill text-ink hover:bg-neutral-200",
-        icon: "size-11 p-0 bg-neutral-pill text-ink hover:bg-neutral-200",
+        primary: "sky-action",
+        secondary: "glass-pill text-ink",
+        icon: "size-11 p-0 glass-pill text-ink",
       },
     },
     defaultVariants: { variant: "primary" },
@@ -40,10 +40,7 @@ export function Button({
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={twMerge(
-        "min-w-0 rounded-card bg-surface border border-line p-4 shadow-card",
-        className,
-      )}
+      className={twMerge("glass-widget min-w-0 rounded-card p-4", className)}
       {...props}
     />
   );
@@ -59,7 +56,7 @@ export function Pill({
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
+        "glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
         tone === "positive"
           ? "bg-neutral-pill text-ink"
           : "bg-neutral-pill text-muted",

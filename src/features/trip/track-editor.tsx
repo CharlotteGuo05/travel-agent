@@ -65,17 +65,17 @@ export function TrackEditor(props: Props) {
             <Ellipsis size={17} />
           </button>
         ) : (
-          <Button className="ml-auto bg-accent">
+          <Button className="ml-auto">
             <Plus size={16} />
             Add to Trip
           </Button>
         )}
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/25" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="pop-in safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] max-w-lg overflow-y-auto rounded-t-3xl bg-white shadow-xl"
+          className="glass glass-sheet pop-in safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] max-w-lg overflow-y-auto rounded-t-3xl bg-white shadow-xl"
         >
           {open && (
             <Editor
@@ -421,9 +421,9 @@ function Editor({
     }
   }
   const pill =
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-pill px-4 py-2 text-sm font-semibold text-ink hover:bg-neutral-200";
+    "inline-flex min-h-11 items-center justify-center gap-2 glass-pill rounded-full bg-neutral-pill px-4 py-2 text-sm font-semibold text-ink hover:bg-neutral-200";
   const summary = (
-    <div className="grid gap-1 rounded-2xl bg-neutral-pill p-4 text-sm wrap-anywhere">
+    <div className="grid gap-1 glass-widget rounded-2xl bg-neutral-pill p-4 text-sm wrap-anywhere">
       <strong className="text-lg">{draft.title || draft.flightNumber}</strong>
       {draft.location && draft.location !== draft.title && (
         <span>{draft.location}</span>
@@ -554,7 +554,7 @@ function Editor({
         {steps.length === 1 ? (
           <Dialog.Close
             aria-label="Close"
-            className="grid size-11 place-items-center rounded-full bg-neutral-pill"
+            className="grid size-11 place-items-center glass-pill rounded-full bg-neutral-pill"
           >
             <X size={19} />
           </Dialog.Close>
@@ -562,7 +562,7 @@ function Editor({
           <button
             disabled={saving || searching}
             aria-label="Back"
-            className="grid size-11 place-items-center rounded-full bg-neutral-pill"
+            className="grid size-11 place-items-center glass-pill rounded-full bg-neutral-pill"
             onClick={back}
           >
             <ChevronLeft size={20} />
@@ -1071,7 +1071,7 @@ function Editor({
                 </Button>
               )}
               <Button
-                className="flex-1 bg-accent"
+                className="flex-1"
                 type="submit"
                 disabled={
                   saving ||

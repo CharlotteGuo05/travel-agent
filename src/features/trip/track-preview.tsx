@@ -119,7 +119,7 @@ function PrivateDetails({ path }: { path: string }) {
           href={data.link}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent text-sm font-semibold text-white"
+          className="flex min-h-11 items-center justify-center gap-2 sky-action rounded-full text-sm font-semibold"
         >
           Open link <ArrowUpRight size={17} />
         </a>
@@ -173,8 +173,8 @@ export function TrackPreview({
         className="absolute inset-0 cursor-pointer rounded-2xl hover:bg-black/[.025] focus-visible:ring-2 focus-visible:ring-accent"
       />
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/30" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 grid max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto glass pop-in rounded-3xl p-5">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/25" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 grid max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto glass glass-sheet pop-in rounded-3xl p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="mb-1 text-xs text-muted capitalize">

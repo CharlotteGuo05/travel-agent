@@ -96,7 +96,7 @@ export function TripList({ range }: { range?: string }) {
         </div>
       ) : state === "guest" ? (
         <div className="flex min-h-[50svh] flex-col items-center justify-center gap-4">
-          <span className="rounded-full bg-neutral-pill p-5 text-muted">
+          <span className="glass-pill rounded-full bg-neutral-pill p-5 text-muted">
             <Luggage size={34} />
           </span>
           <p className="text-muted">Your trips will appear here.</p>
@@ -114,7 +114,7 @@ export function TripList({ range }: { range?: string }) {
         </div>
       ) : (
         <>
-          <label className="mb-4 inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-surface px-3 text-sm font-medium">
+          <label className="glass-pill mb-4 inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-surface px-3 text-sm font-medium">
             <ListFilter size={16} />
             <select
               aria-label="Filter trips"
