@@ -51,13 +51,13 @@ export function Pill({
   tone = "positive",
 }: {
   children: ReactNode;
-  tone?: "positive" | "neutral" | "booked" | "pending";
+  tone?: "positive" | "neutral" | "countdown" | "booked" | "pending";
 }) {
   return (
     <span
       className={clsx(
         "glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
-        tone === "booked" || tone === "pending"
+        tone !== "positive" && tone !== "neutral"
           ? tone
           : tone === "positive"
             ? "bg-neutral-pill text-ink"

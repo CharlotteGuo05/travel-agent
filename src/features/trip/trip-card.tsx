@@ -32,7 +32,8 @@ export function TripCard({
   now: Date;
   filter: Filter;
 }) {
-  const label = status(trip, localDay(trip.timeZone, now));
+  const today = localDay(trip.timeZone, now);
+  const label = status(trip, today);
   return (
     <Link
       className="block rounded-card"
@@ -54,7 +55,15 @@ export function TripCard({
                 </span>
               )}
             </h3>
-            <Pill tone={label === "Completed" ? "neutral" : "positive"}>
+            <Pill
+              tone={
+                trip.startDate > today
+                  ? "countdown"
+                  : label === "Completed"
+                    ? "neutral"
+                    : "positive"
+              }
+            >
               {label}
             </Pill>
           </div>

@@ -498,7 +498,9 @@ export function TripHeader({
               </button>
             )}
           </div>
-          <span className="glass-pill mt-1 shrink-0 rounded-full bg-neutral-pill px-3 py-2 text-xs font-semibold">
+          <span
+            className={`glass-pill mt-1 shrink-0 rounded-full bg-neutral-pill px-3 py-2 text-xs font-semibold ${trip.startDate > today ? "countdown" : ""}`}
+          >
             {status(trip, today)}
           </span>
         </div>

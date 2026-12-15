@@ -120,6 +120,7 @@ h3 {
     inset -1px -2px 3px #4553610a,
     1px 3px 6px #26334315;
 }
+.glass-pill.countdown,
 .glass-pill.booked {
   background: linear-gradient(145deg, #e0eef9, #bdd6eb);
   color: #284b6a;
@@ -140,6 +141,7 @@ h3 {
     2px 4px 9px #31495e22;
 }
 .day-tile[aria-pressed="true"] {
+  color: #244765;
   box-shadow:
     inset 2px 3px 5px #43668535,
     inset -2px -3px 5px #ffffffbd;
@@ -180,28 +182,6 @@ html {
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
-.day-tile::after {
-  content: "";
-  position: absolute;
-  bottom: 3px;
-  left: 32%;
-  width: 36%;
-  height: 3px;
-  border-radius: 2px;
-  background: currentColor;
-  opacity: 0;
-  transform: scaleX(0.4);
-  transition:
-    opacity 160ms,
-    transform 160ms;
-}
-.day-tile[aria-pressed="true"] {
-  color: #244765;
-}
-.day-tile[aria-pressed="true"]::after {
-  opacity: 1;
-  transform: none;
-}
 @keyframes lift {
   from {
     opacity: 0;
@@ -219,9 +199,6 @@ html {
   .pop-in {
     animation: none;
   }
-  .day-tile::after {
-    transition: none;
-  }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   body,
@@ -233,6 +210,7 @@ html {
   .sky-action,
   .day-tile[aria-pressed="true"],
   .glass-pill[aria-pressed="true"],
+  .glass-pill.countdown,
   .glass-pill.pending,
   .glass-pill.booked,
   .glass .glass {
@@ -244,6 +222,7 @@ html {
     box-shadow: none;
   }
   .day-tile[aria-pressed="true"] {
-    text-decoration: underline;
+    background: Highlight;
+    color: HighlightText;
   }
 }
