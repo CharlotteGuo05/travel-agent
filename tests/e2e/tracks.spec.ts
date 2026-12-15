@@ -205,15 +205,13 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       })
         .png()
         .toBuffer();
-      await dialog
-        .locator("input[type=file]")
-        .setInputFiles(
-          ["qr.png", "park.png", "private.png"].map((name) => ({
-            name,
-            mimeType: "image/png",
-            buffer: image,
-          })),
-        );
+      await dialog.locator("input[type=file]").setInputFiles(
+        ["qr.png", "park.png", "private.png"].map((name) => ({
+          name,
+          mimeType: "image/png",
+          buffer: image,
+        })),
+      );
       await field("Type of qr.png").selectOption("qr");
       await field("Type of park.png").selectOption("photo");
       await click("Share qr.png with trip members");
