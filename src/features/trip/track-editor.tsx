@@ -53,7 +53,7 @@ export function TrackEditor(props: Props) {
         {props.track ? (
           <button
             aria-label={"Edit " + props.track.title}
-            className="-my-2 -mr-2 grid size-10 place-items-center rounded-full hover:bg-canvas"
+            className="relative -my-2 -mr-2 grid size-10 place-items-center rounded-full hover:bg-canvas"
           >
             <Ellipsis size={17} />
           </button>

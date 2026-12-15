@@ -198,6 +198,24 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       })
     ).status(),
   ).toBe(404);
+  await page.getByRole("button", { name: "View Example Activity" }).click();
+  await expect(
+    dialog.getByText("No private booking details yet."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("DEN 11:00 → LAX 12:00")).toBeVisible();
+  await page.getByRole("button", { name: "View Example Flight" }).click();
+  await expect(dialog.getByText("DEN 11:00 → LAX 12:00")).toBeVisible();
+  await expect(dialog.getByText("TEST123")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Open link" })).toHaveAttribute(
+    "href",
+    "https://example.org/booking",
+  );
+  await expect(dialog.getByTitle("test.pdf")).toBeVisible();
+  await expect(
+    dialog.getByRole("link", { name: "Download test.pdf" }),
+  ).toHaveAttribute("download", "test.pdf");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Edit Example Flight" }).click();
   await expect(dialog.getByText(/TEST123/)).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Open link" })).toHaveAttribute(

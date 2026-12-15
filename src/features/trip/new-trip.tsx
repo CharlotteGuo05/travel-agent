@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
+import { TrackPreview, FlightTimes } from "./track-preview";
 import { TrackEditor } from "./track-editor";
 import { Gallery } from "./gallery";
 import { Comments } from "./comments";
@@ -156,7 +157,8 @@ function Days({
                 </time>
                 <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
                   <span className="absolute top-5 -left-1 size-2 rounded-full bg-muted" />
-                  <div className="rounded-2xl bg-surface p-4 shadow-card">
+                  <div className="relative rounded-2xl bg-surface p-4 shadow-card">
+                    <TrackPreview tripId={tripId} track={t} />
                     <div className="flex items-center gap-2 text-xs text-muted capitalize">
                       <Icon size={15} />
                       {t.kind}
@@ -175,6 +177,9 @@ function Days({
                     <p className="mt-3 font-semibold wrap-anywhere">
                       {t.title}
                     </p>
+                    {t.kind === "flight" && t.endTime && (
+                      <FlightTimes track={t} />
+                    )}
                     {t.location && (
                       <p className="mt-1 text-xs text-muted wrap-anywhere">
                         {t.location}
