@@ -35,7 +35,13 @@ export const blankTrack = {
   arrival: "",
 };
 export type Fields = typeof blankTrack;
-export type Track = Fields & { id: string; version: number };
+export type Track = Fields & {
+  id: string;
+  version: number;
+  startEpoch?: number | null;
+  endEpoch?: number | null;
+  createdEpoch?: number;
+};
 export type Problems = Partial<Record<keyof Fields, string>>;
 
 function validZone(value: string) {

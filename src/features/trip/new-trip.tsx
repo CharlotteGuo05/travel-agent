@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
+import { timelineForDay } from "./timeline";
 import { TrackPreview, FlightTimes } from "./track-preview";
 import { TrackEditor } from "./track-editor";
 import { Gallery } from "./gallery";
@@ -7,7 +8,8 @@ import { Comments } from "./comments";
 import {
   CalendarCheck,
   SlidersHorizontal,
-  Plane,
+  PlaneTakeoff,
+  PlaneLanding,
   BedDouble,
   Utensils,
   Ticket,
@@ -61,11 +63,9 @@ function Days({
     day: selected,
     changed,
   };
-  const items = tracks.filter(
-    (t) => t.date === selected && (filter === "all" || t.status === filter),
-  );
-  const icons: Record<string, typeof Plane> = {
-    flight: Plane,
+  const items = timelineForDay(tracks, selected, filter);
+  const icons: Record<string, typeof MapPin> = {
+    flight: PlaneTakeoff,
     hotel: BedDouble,
     restaurant: Utensils,
     reservation: Ticket,
@@ -148,22 +148,46 @@ function Days({
         </p>
       ) : (
         <ol className="mt-3 grid gap-4">
-          {items.map((t) => {
-            const Icon = icons[t.kind] ?? MapPin;
+          {items.map(({ track: t, event, time, ending }) => {
+            const Icon =
+              event === "Arrival" ? PlaneLanding : (icons[t.kind] ?? MapPin);
+            const id = ending ? t.id + "-end" : t.id;
+            const label =
+              event ||
+              (t.activityType && t.activityType !== "Other"
+                ? t.activityType
+                : t.kind);
+            const airport =
+              t.kind === "flight" ? (ending ? t.arrival : t.departure) : "";
+
             return (
-              <li key={t.id} id={t.id} className="flex gap-3">
-                <time className="w-12 pt-4 text-right text-xs text-muted">
-                  {t.time || "Anytime"}
-                </time>
+              <li
+                key={id}
+                id={id}
+                aria-label={label + " · " + t.title}
+                className="flex gap-2"
+              >
+                <div className="w-14 shrink-0 pt-5 text-left text-sm font-semibold tabular-nums">
+                  {time ? (
+                    <time dateTime={selected + "T" + time}>{time}</time>
+                  ) : (
+                    <span className="text-xs font-normal text-muted">
+                      Anytime
+                    </span>
+                  )}
+                  {airport && (
+                    <span className="block text-xs font-normal text-muted wrap-anywhere">
+                      {airport}
+                    </span>
+                  )}
+                </div>
                 <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
-                  <span className="absolute top-5 -left-1 size-2 rounded-full bg-muted" />
-                  <div className="relative rounded-2xl bg-surface p-4 shadow-card">
-                    <TrackPreview tripId={tripId} track={t} />
+                  <span className="absolute top-5 -left-1 size-2 rounded-full bg-[#145CC5]" />
+                  <div className="relative rounded-2xl border border-[#E5E5E5] bg-white p-4 shadow-card">
+                    <TrackPreview tripId={tripId} track={t} event={event} />
                     <div className="flex items-center gap-2 text-xs text-muted capitalize">
-                      <Icon size={15} />
-                      {t.activityType && t.activityType !== "Other"
-                        ? t.activityType
-                        : t.kind}
+                      <Icon size={17} className="shrink-0 text-[#145CC5]" />
+                      <span className="font-medium">{label}</span>
                       <span
                         className={
                           "ml-auto rounded-full px-2 py-1 " +
@@ -174,7 +198,14 @@ function Days({
                       >
                         {t.status}
                       </span>
-                      {editable && <TrackEditor {...editor} track={t} />}
+                      {editable && (
+                        <TrackEditor
+                          {...editor}
+                          track={t}
+                          event={event}
+                          ending={ending}
+                        />
+                      )}
                     </div>
                     <p className="mt-3 font-semibold wrap-anywhere">
                       {t.title}
@@ -182,7 +213,7 @@ function Days({
                     {t.kind === "flight" && t.endTime && (
                       <FlightTimes track={t} />
                     )}
-                    {t.location && t.location !== t.title && (
+                    {!airport && t.location && t.location !== t.title && (
                       <p className="mt-1 text-xs text-muted wrap-anywhere">
                         {t.location}
                       </p>

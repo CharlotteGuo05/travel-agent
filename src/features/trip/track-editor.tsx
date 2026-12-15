@@ -39,6 +39,8 @@ type Props = {
   day: string;
   zone: string;
   track?: Track;
+  event?: string;
+  ending?: boolean;
   changed: (day: string, tracks: Track[]) => void;
 };
 
@@ -55,8 +57,10 @@ export function TrackEditor(props: Props) {
       <Dialog.Trigger asChild>
         {props.track ? (
           <button
-            aria-label={"Edit " + props.track.title}
-            className="relative -my-2 -mr-2 grid size-10 place-items-center rounded-full hover:bg-canvas"
+            aria-label={["Edit", props.event, props.track.title]
+              .filter(Boolean)
+              .join(" ")}
+            className="relative -my-2.5 -mr-2.5 grid size-11 place-items-center rounded-full hover:bg-canvas"
           >
             <Ellipsis size={17} />
           </button>
@@ -116,6 +120,7 @@ function Editor({
   last,
   day,
   zone,
+  ending,
   track,
   changed,
   saving,
@@ -404,7 +409,10 @@ function Editor({
         return;
       }
       close();
-      changed(remove ? day : data.item.date, data.tracks);
+      changed(
+        remove ? day : ending ? data.item.endDate || day : data.item.date,
+        data.tracks,
+      );
     } catch {
       setMessage("Could not sync. Your entries are still here. Try again.");
     } finally {

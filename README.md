@@ -100,3 +100,7 @@ Select a suggestion to fill an editable location name and a Google Place ID. Edi
 Trip Track dates use Trip day buttons and a calendar within the Trip range. Extend the Trip in its header before adding a day outside it. Hotel checkout defaults to the next day where available. Select a restaurant or hotel, choose its booking status, then set local times and add directly. Booking details are optional.
 
 Selecting a Google suggestion makes an additional Place Details request for the IANA time zone, which can incur charges. Manually typed locations and unavailable lookups use the Trip zone. Imported flights use each airport’s own zone. No time zone selection is required.
+
+## Itinerary timeline
+
+Each flight produces Departure and Arrival cards, each on the airport’s local date. Each hotel stay produces Check-in and Check-out cards. Both cards open the same Trip Track and private booking details. Editing or deleting either updates the whole booking. Other plans appear once. The day view sorts timed cards by actual instant, breaking ties by creation time. Anytime entries follow. Booking status filters apply to both endpoints. No migration is needed for this view.
