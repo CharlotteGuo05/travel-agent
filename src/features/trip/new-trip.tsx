@@ -239,11 +239,14 @@ function Days({
                     </>
                   )}
                   <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
-                  <div className="glass-widget relative rounded-card p-4">
+                  <div className="glass-widget relative rounded-card p-4 max-[360px]:px-3">
                     <TrackPreview tripId={tripId} track={t} event={event} />
-                    <div className="flex items-center gap-2 text-label text-muted capitalize">
-                      <Icon size={17} className="shrink-0 text-accent" />
-                      <span className="font-medium">
+                    <div className="flex items-center gap-2 text-label text-muted capitalize max-[360px]:gap-1">
+                      <Icon
+                        size={17}
+                        className="shrink-0 text-accent max-[360px]:hidden"
+                      />
+                      <span className="min-w-0 font-medium wrap-anywhere">
                         {airport ? "Flight" : label}
                       </span>
                       <span
