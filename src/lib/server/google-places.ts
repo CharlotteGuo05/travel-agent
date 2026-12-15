@@ -1,4 +1,5 @@
 import "server-only";
+import { placesReason } from "./places-error";
 import { result } from "./auth";
 type Suggestion = {
   placePrediction?: {
@@ -10,10 +11,16 @@ type Suggestion = {
   };
 };
 export async function suggestPlaces(input: string, airport: boolean) {
-  const key = process.env.GOOGLE_PLACES_API_KEY;
-  const unavailable = () =>
-    result({ error: "Location search unavailable." }, 503);
-  if (!key) return unavailable();
+  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  function unavailable(reason: string, status?: number) {
+    if (process.env.NODE_ENV === "development")
+      console.warn("[places]", reason, status ?? "");
+    return result(
+      { error: "Location search unavailable." },
+      reason === "TIMEOUT" ? 504 : 503,
+    );
+  }
+  if (!key) return unavailable("MISSING_GOOGLE_PLACES_API_KEY");
   try {
     const response = await fetch(
       "https://places.googleapis.com/v1/places:autocomplete",
@@ -34,7 +41,10 @@ export async function suggestPlaces(input: string, airport: boolean) {
         }),
       },
     );
-    if (!response.ok) return unavailable();
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      return unavailable(placesReason(response.status, body), response.status);
+    }
     const data: { suggestions?: Suggestion[] } = await response.json();
     return result({
       places: (data.suggestions ?? []).flatMap(({ placePrediction: p }) => {
@@ -50,7 +60,13 @@ export async function suggestPlaces(input: string, airport: boolean) {
           : [];
       }),
     });
-  } catch {
-    return unavailable();
+  } catch (error) {
+    return unavailable(
+      error instanceof Error && error.name === "TimeoutError"
+        ? "TIMEOUT"
+        : error instanceof SyntaxError
+          ? "INVALID_RESPONSE"
+          : "NETWORK_OR_RESPONSE_ERROR",
+    );
   }
 }
