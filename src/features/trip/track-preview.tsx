@@ -4,19 +4,21 @@ import { useEffect, useState } from "react";
 import { safeLink, type Booking } from "./booking";
 import type { Track } from "./track";
 
-function Attachment({ file,pdf }: {pdf?:string; file: NonNullable<Booking["file"]> }) {
-  return () => URL.revokeObjectURL(url);
-  }, [file, isPdf]);
+function Attachment({
+  file,
+  pdf,
+}: {
+  pdf?: string;
+  file: NonNullable<Booking["file"]>;
+}) {
   return (
     <div className="grid min-w-0 gap-3">
       {pdf ? (
-        (
-          <iframe
-            title={file.name}
-            src={pdf}
-            className="h-[42dvh] w-full rounded-xl border border-line"
-          />
-        )
+        <iframe
+          title={file.name}
+          src={pdf}
+          className="h-[42dvh] w-full rounded-xl border border-line"
+        />
       ) : (
         <div
           role="img"
@@ -50,26 +52,35 @@ function Attachment({ file,pdf }: {pdf?:string; file: NonNullable<Booking["file"
 }
 
 function PrivateDetails({ path }: { path: string }) {
-  const [data, setData] = useState<Booking & {pdf?:string}>();
+  const [data, setData] = useState<Booking & { pdf?: string }>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let pdf:string|undefined;const controller = new AbortController();
+    let pdf: string | undefined;
+    const controller = new AbortController();
     fetch(path, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw Error();
-        const booking:Booking = await response.json();
-if(controller.signal.aborted)return;
-if(booking.file?.data.startsWith("data:application/pdf;")){
-const bytes=Uint8Array.from(atob(booking.file.data.split(",")[1]), c=>c.charCodeAt(0));
-pdf=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-}
-setData({...booking,pdf});
+        const booking: Booking = await response.json();
+        if (controller.signal.aborted) return;
+        if (booking.file?.data.startsWith("data:application/pdf;")) {
+          const bytes = Uint8Array.from(
+            atob(booking.file.data.split(",")[1]),
+            (c) => c.charCodeAt(0),
+          );
+          pdf = URL.createObjectURL(
+            new Blob([bytes], { type: "application/pdf" }),
+          );
+        }
+        setData({ ...booking, pdf });
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
-    return ()=>{controller.abort();if(pdf)URL.revokeObjectURL(pdf)};
+    return () => {
+      controller.abort();
+      if (pdf) URL.revokeObjectURL(pdf);
+    };
   }, [path, retry]);
   if (failed)
     return (
@@ -121,7 +132,20 @@ export function FlightTimes({ track: t }: { track: Track }) {
   return (
     <span className="block text-sm tabular-nums wrap-anywhere">
       {t.departure} {t.time} → {t.arrival} {t.endTime}
-      {t.endDate && t.endDate !== t.date && <span className="whitespace-nowrap">{" · "}{new Date(t.endDate).toLocaleDateString("en-US",{month:"short",day:"numeric",year:t.endDate.slice(0,4)===t.date.slice(0,4)?undefined:"numeric",timeZone:"UTC"})}</span>}
+      {t.endDate && t.endDate !== t.date && (
+        <span className="whitespace-nowrap">
+          {" · "}
+          {new Date(t.endDate).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year:
+              t.endDate.slice(0, 4) === t.date.slice(0, 4)
+                ? undefined
+                : "numeric",
+            timeZone: "UTC",
+          })}
+        </span>
+      )}
     </span>
   );
 }
