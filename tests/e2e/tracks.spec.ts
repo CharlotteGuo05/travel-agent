@@ -126,13 +126,11 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       await click("Booked");
       await field("Confirmation number").fill("TEST123");
       await field("Deep link").fill("https://example.org/booking");
-      await dialog
-        .locator("input[type=file]")
-        .setInputFiles({
-          name: "test.pdf",
-          mimeType: "application/pdf",
-          buffer: Buffer.from("%PDF-1.4 test"),
-        });
+      await dialog.locator("input[type=file]").setInputFiles({
+        name: "test.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 test"),
+      });
       await expect(dialog.getByText("Remove test.pdf")).toBeVisible();
       await click("Continue");
     } else {
