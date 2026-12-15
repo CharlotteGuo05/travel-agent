@@ -1,8 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
-import { Hero } from "./hero";
+import { Gallery } from "./gallery";
+import { Concierge } from "./concierge";
+import {
+  CalendarCheck,
+  SlidersHorizontal,
+  Plane,
+  BedDouble,
+  Utensils,
+  Ticket,
+  MapPin,
+} from "lucide-react";
 import { CityDropdown } from "./destinations";
-import { localDay, dayDiff, status, validDate, type Trip } from "./model";
+import {
+  localDay,
+  dayDiff,
+  status,
+  validDate,
+  type Trip,
+  type TrackSummary,
+} from "./model";
 import type { Destination } from "./places";
 
 type Draft = Trip & { photo?: File; destinations: Destination[] };
@@ -14,12 +31,25 @@ function Days({
   end,
   selected,
   select,
+  tracks,
 }: {
   start: string;
   end: string;
   selected: string;
   select: (day: string) => void;
+  tracks: TrackSummary[];
 }) {
+  const [filter, setFilter] = useState("all");
+  const items = tracks.filter(
+    (t) => t.date === selected && (filter === "all" || t.status === filter),
+  );
+  const icons: Record<string, typeof Plane> = {
+    flight: Plane,
+    hotel: BedDouble,
+    restaurant: Utensils,
+    reservation: Ticket,
+    activity: MapPin,
+  };
   const count = dayDiff(start, end) + 1;
   const offset = Math.max(
     0,
@@ -34,7 +64,32 @@ function Days({
   }, [selected, start, end]);
   return (
     <>
-      <h2 className="mt-6 text-lg font-semibold">Your Itinerary</h2>
+      <h2 className="mt-5 text-lg font-semibold">Your itinerary</h2>
+      {tracks.length > 0 && (
+        <div className="mt-4 flex items-center gap-2">
+          <label className="relative grid size-10 place-items-center rounded-full bg-canvas focus-within:ring-2">
+            <SlidersHorizontal size={16} />
+            <select
+              aria-label="Filter by booking status"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+            >
+              <option value="all">All plans</option>
+              <option value="pending">Pending</option>
+              <option value="booked">Booked</option>
+            </select>
+          </label>
+          {filter !== "all" && (
+            <button
+              onClick={() => setFilter("all")}
+              className="rounded-full bg-mint px-3 py-1 text-sm capitalize"
+            >
+              {filter} ×
+            </button>
+          )}
+        </div>
+      )}
       <div
         aria-label="Trip days"
         role="group"
@@ -51,7 +106,7 @@ function Days({
               aria-pressed={day === selected}
               aria-label={fmt(day, { dateStyle: "full" })}
               onClick={() => select(day)}
-              className="grid size-12 shrink-0 place-content-center rounded-lg bg-canvas text-sm font-semibold aria-pressed:bg-ink aria-pressed:text-white"
+              className="grid size-12 shrink-0 place-content-center rounded-lg bg-canvas text-sm font-semibold aria-pressed:bg-[#202324] aria-pressed:text-white"
             >
               <span className="text-[10px] font-normal uppercase">
                 {fmt(day, { weekday: "short" })}
@@ -64,6 +119,52 @@ function Days({
       <h3 className="mt-6 font-semibold">
         {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
       </h3>
+      {!items.length ? (
+        <p className="mt-5 flex items-center gap-2 text-sm text-muted">
+          <CalendarCheck size={17} />
+          {filter === "all" ? "No plans yet" : "No matching plans"}
+        </p>
+      ) : (
+        <ol className="mt-3 grid gap-4">
+          {items.map((t) => {
+            const Icon = icons[t.kind] ?? MapPin;
+            return (
+              <li key={t.id} id={t.id} className="flex gap-3">
+                <time className="w-12 pt-4 text-right text-xs text-muted">
+                  {t.time ?? "Anytime"}
+                </time>
+                <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
+                  <span className="absolute top-5 -left-1 size-2 rounded-full bg-muted" />
+                  <div className="rounded-2xl bg-surface p-4 shadow-card">
+                    <div className="flex items-center gap-2 text-xs text-muted capitalize">
+                      <Icon size={15} />
+                      {t.kind}
+                      <span
+                        className={
+                          "ml-auto rounded-full px-2 py-1 " +
+                          (t.status === "booked"
+                            ? "bg-mint text-accent"
+                            : "bg-canvas")
+                        }
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                    <p className="mt-3 font-semibold wrap-anywhere">
+                      {t.title}
+                    </p>
+                    {t.location && (
+                      <p className="mt-1 text-xs text-muted wrap-anywhere">
+                        {t.location}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </>
   );
 }
@@ -114,6 +215,14 @@ export function TripHeader({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [pending, problem]);
+  useEffect(() => {
+    if (!id.current || pending || problem) return;
+    const url = new URL(location.href);
+    if (url.searchParams.get("date") !== selected) {
+      url.searchParams.set("date", selected);
+      history.replaceState(null, "", url);
+    }
+  }, [selected, pending, problem, initial.id]);
   function update(patch: Partial<Draft>) {
     const next = { ...current.current, ...patch };
     current.current = next;
@@ -176,6 +285,7 @@ export function TripHeader({
       timeZone: first.timeZone,
     });
   }
+  const displayed = { ...trip, id: initial.id };
   const legacy =
     !cities.length && trip.city ? trip.city + ", " + trip.country : undefined;
   const rows: (Destination | undefined)[] = [...cities];
@@ -186,15 +296,11 @@ export function TripHeader({
         <span role="status" className="text-xs text-muted">
           {pending ? "Saving…" : problem ? "Not saved" : ""}
         </span>
+        {initial.id && <Concierge trip={displayed} jump={setChoice} />}
         {!pending && menu}
       </header>
-      <Hero
-        editable={owned}
-        emoji={trip.emoji}
-        image={
-          trip.photo ??
-          (trip.hasImage ? "/api/trips/" + initial.id + "/cover" : undefined)
-        }
+      <Gallery
+        trip={displayed}
         change={(emoji, photo) => update({ emoji, photo, hasImage: !!photo })}
       />
       {problem && (
@@ -272,7 +378,7 @@ export function TripHeader({
             </button>
           )}
         </div>
-        <span className="mt-1 rounded-full bg-mint px-3 py-2 text-xs font-semibold">
+        <span className="mt-1 shrink-0 rounded-full bg-[#d9fcfa] px-3 py-2 text-xs font-semibold">
           {status(trip, today)}
         </span>
       </div>
@@ -282,17 +388,19 @@ export function TripHeader({
           {[start, end].map((day, i) => (
             <label
               key={i}
-              className="relative inline-flex min-h-9 items-center"
+              className="relative inline-flex min-h-9 items-center focus-within:ring-2"
             >
               {i ? " – " : ""}
-              {fmt(day, {
-                month: "short",
-                day: "numeric",
-                year:
-                  i || start.slice(0, 4) !== end.slice(0, 4)
-                    ? "numeric"
-                    : undefined,
-              })}
+              {i && start.slice(0, 7) === end.slice(0, 7)
+                ? Number(day.slice(-2)) + ", " + day.slice(0, 4)
+                : fmt(day, {
+                    month: "short",
+                    day: "numeric",
+                    year:
+                      i || start.slice(0, 4) !== end.slice(0, 4)
+                        ? "numeric"
+                        : undefined,
+                  })}
               {owned && (
                 <input
                   aria-label={i ? "End date" : "Start date"}
@@ -303,7 +411,12 @@ export function TripHeader({
                   onChange={(e) => {
                     const val = e.target.value;
                     if (!validDate(val)) return;
-                    setChoice(undefined);
+                    setChoice(
+                      selected >= (i ? start : val) &&
+                        selected <= (i ? val : end)
+                        ? selected
+                        : val,
+                    );
                     update(
                       i
                         ? { endDate: val, startDate: val < start ? val : start }
@@ -323,15 +436,26 @@ export function TripHeader({
             <span className="rounded-full bg-orange-50 p-1 text-[10px] font-bold text-ink">
               {trip.travelers[0]?.slice(0, 2).toUpperCase()}
             </span>
+            {trip.travelers.length > 1 && (
+              <span className="-ml-2 rounded-full bg-canvas p-1 text-[10px]">
+                +{trip.travelers.length - 1}
+              </span>
+            )}
             {trip.travelers.length}{" "}
             {trip.travelers.length === 1 ? "traveler" : "travelers"}
           </summary>
-          <p className="absolute z-10 rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
+          <p className="absolute right-0 z-10 w-40 rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
             {trip.travelers.join(", ")}
           </p>
         </details>
       </div>
-      <Days start={start} end={end} selected={selected} select={setChoice} />
+      <Days
+        start={start}
+        end={end}
+        selected={selected}
+        select={setChoice}
+        tracks={trip.tracks ?? []}
+      />
     </>
   );
 }

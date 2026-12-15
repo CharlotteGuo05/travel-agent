@@ -49,6 +49,11 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await expect(page.getByText("Saving…")).toHaveCount(0);
   await page.reload();
   await expect(page.getByAltText("Trip cover")).toBeVisible();
+  await page.getByRole("button", { name: "View all" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Cover gallery" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close gallery" }).click();
   await cover.hover();
   await page.getByRole("button", { name: "Remove photo" }).click();
   await expect(page.getByAltText("Trip cover")).toHaveCount(0);
@@ -77,6 +82,31 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await expect(page.getByText("Saving…")).toHaveCount(0);
   await page.reload();
   await expect(days).toHaveCount(2);
+  await days.last().click();
+  await expect(page).toHaveURL(/date=2090-04-03/);
+  await page.reload();
+  await expect(days.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("No plans yet")).toBeVisible();
+  await page.getByRole("button", { name: "Concierge" }).click();
+  const panel = page.getByRole("dialog", { name: "Concierge" });
+  await panel.getByLabel("New Note").fill("Visit the park?");
+  await panel.getByRole("button", { name: "Post" }).click();
+  await expect(panel.getByText("Visit the park?")).toBeVisible();
+  await panel.getByText("0 replies", { exact: false }).click();
+  await panel.getByLabel("Reply", { exact: true }).fill("Before lunch");
+  await panel.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(panel.getByText("Before lunch")).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await panel.getByRole("button", { name: "Resolve as cancelled" }).click();
+  await panel.getByRole("button", { name: "Reopen" }).click();
+  await expect(
+    panel.getByRole("button", { name: "Resolve as cancelled" }),
+  ).toBeVisible();
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(days.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "Concierge, 1 open" }),
+  ).toBeVisible();
   await expect(page.getByText("1 night", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Osaka → Seoul/ }),
@@ -99,6 +129,14 @@ test("create from guest, persist, open day one, filter and protect cover", async
   const headers = { Origin: baseURL! };
   const { trips } = await (await client.get("/api/trips")).json();
   expect(trips).toHaveLength(1);
+  const target = "/api/trips/" + trips[0].id;
+  expect((await request.get(target + "/discussion")).status()).toBe(401);
+  expect((await request.get(target + "/gallery?photo=unknown")).status()).toBe(
+    401,
+  );
+  expect((await client.get(target + "/gallery?photo=unknown")).status()).toBe(
+    404,
+  );
   expect(trips[0]).toMatchObject({
     emoji: "🌸",
     timeZone: "Asia/Tokyo",

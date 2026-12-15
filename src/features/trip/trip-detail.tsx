@@ -75,7 +75,7 @@ export function TripDetail({
         ? "/trips"
         : "/trips?range=" + filter;
   return (
-    <section className="relative mx-auto max-w-3xl">
+    <section data-trip-detail className="relative mx-auto max-w-2xl">
       <Link
         href={back}
         aria-label={from === "me" ? "Back to Me" : "Back to trips"}
@@ -126,7 +126,7 @@ function Menu({ trip, back }: { trip: Trip; back: string }) {
     }
   }
   return (
-    <details className="relative z-40 text-sm">
+    <details className="relative z-20 text-sm">
       <summary
         aria-label="Trip options"
         className="grid size-10 cursor-pointer place-items-center rounded-full bg-canvas"
@@ -139,7 +139,12 @@ function Menu({ trip, back }: { trip: Trip; back: string }) {
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(
-                location.origin + "/trips/" + trip.id,
+                location.origin +
+                  "/trips/" +
+                  trip.id +
+                  "?date=" +
+                  (new URL(location.href).searchParams.get("date") ??
+                    trip.startDate),
               );
               setMessage("Link copied. Only existing members can open it.");
             } catch {

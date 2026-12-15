@@ -70,3 +70,13 @@ Run `npm run db:up` after pulling changes to apply the cover, destination and dr
 - Covers accept one emoji or a JPEG, PNG or WebP under 4 MB. The server strips metadata and stores a scaled WebP (up to 800 px and 512 KiB) in PostgreSQL. Only owners and members may fetch it. No original upload is retained.
 - Day counts and filter boundaries use the destination calendar. A one-month filter from January 31 ends on the last day of February. Active Trips always remain visible. Past Trips appear under All trips.
 - Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners can edit cities, dates and cover in place or confirm deletion by typing the city title. Members can leave. Copying the member link does not grant access.
+
+## Trip Detail Page
+
+Click a day to update the selected date in the URL. Reload or copy the member link to open that day. Invalid dates fall back to the closest Trip day to today at the first destination. The header autosaves in place. Date edits must include both dates of every Trip Track.
+
+The Concierge bubble opens all discussions for the Trip. Members can post notes and reply. Authors and editors can cancel or reopen notes. Editors and owners can mark a note added by linking an existing Trip Track. A link does not modify the itinerary.
+
+The gallery reads ordinary photos from existing Trip Track attachments, sorted by itinerary order. An attachment with only_me visibility is available only to its uploader while they still have access to the Trip. The server checks membership again for each image. Cover uploads continue to use the local database without extra configuration.
+
+For private Supabase Storage photos, set SUPABASE_URL (HTTPS project origin), SUPABASE_SERVICE_ROLE_KEY and TRIP_PHOTO_BUCKET on the server only. Store bucket-relative paths in object_path. Do not expose the service key to the browser. Trip Track photo uploads are separate work. The gallery accepts JPEG, PNG and WebP up to 10 MB and 25 MP.
