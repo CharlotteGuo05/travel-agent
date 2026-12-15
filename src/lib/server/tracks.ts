@@ -11,7 +11,7 @@ import { database } from "./database";
 import { result } from "./auth";
 
 export const trackJSON = `json_build_object('id',x.id,'version',x.version,'title',x.title,'date',x.local_date,'kind',x.kind,'status',x.status,
-'location',coalesce(x.location,''),'time',coalesce(to_char(x.starts_at at time zone x.time_zone,'HH24:MI'),''),
+'activityType',coalesce(x.activity_type,''),'placeId',coalesce(x.google_place_id,''),'location',coalesce(x.location,''),'time',coalesce(to_char(x.starts_at at time zone x.time_zone,'HH24:MI'),''),
 'timeZone',x.time_zone,'endDate',coalesce(x.end_date::text,''),'endTime',coalesce(to_char(x.ends_at at time zone coalesce(x.end_time_zone,x.time_zone),'HH24:MI'),''),
 'endTimeZone',coalesce(x.end_time_zone,''),'notes',coalesce(x.notes,''),'bring',coalesce(x.bring,''),
 'airline',coalesce(x.airline,''),'flightNumber',coalesce(x.flight_number,''),'departure',coalesce(x.departure_airport,''),'arrival',coalesce(x.arrival_airport,''))`;
@@ -108,6 +108,8 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     const f = { ...blankTrack };
     for (const k of Object.keys(f) as (keyof Fields)[])
       f[k] = typeof data[k] === "string" ? data[k].trim() : "";
+    if (f.kind !== "activity") f.activityType = "";
+    if (!f.location) f.placeId = "";
     const flight = f.kind === "flight";
     if (!flight) {
       f.endTimeZone = f.airline = f.flightNumber = f.departure = f.arrival = "";
@@ -152,8 +154,8 @@ select (a at time zone $5) at time zone $5 <> a as gap,
         endTime: "Arrival or end must be after the start across time zones.",
       });
     const columns =
-      "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at";
-    const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8)`;
+      "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at,activity_type,google_place_id";
+    const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8),$19,$20`;
     const params = [
       tripId,
       id,
@@ -173,12 +175,14 @@ select (a at time zone $5) at time zone $5 <> a as gap,
       f.arrival || null,
       f.time || null,
       f.endTime || null,
+      f.activityType || null,
+      f.placeId || null,
     ];
     const {
       rows: [saved],
     } = await client.query(
       trackId
-        ? `update travel.trip_tracks as x set (${columns})=(${values}) where trip_id=$1 and id=$2 and version=$19 returning ${trackJSON} as item`
+        ? `update travel.trip_tracks as x set (${columns})=(${values}) where trip_id=$1 and id=$2 and version=$21 returning ${trackJSON} as item`
         : `insert into travel.trip_tracks as x (trip_id,id,${columns}) values ($1,$2,${values}) returning ${trackJSON} as item`,
       trackId ? [...params, data.version] : params,
     );

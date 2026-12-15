@@ -161,7 +161,9 @@ function Days({
                     <TrackPreview tripId={tripId} track={t} />
                     <div className="flex items-center gap-2 text-xs text-muted capitalize">
                       <Icon size={15} />
-                      {t.kind}
+                      {t.activityType && t.activityType !== "Other"
+                        ? t.activityType
+                        : t.kind}
                       <span
                         className={
                           "ml-auto rounded-full px-2 py-1 " +

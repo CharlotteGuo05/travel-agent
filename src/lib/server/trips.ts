@@ -4,6 +4,7 @@ import { resolveDestinations } from "./places";
 import { discussion } from "./discussion";
 import { photos, galleryPhoto } from "./gallery";
 import { tracks, trackJSON } from "./tracks";
+import { suggestPlaces } from "./google-places";
 import { lookup } from "./flight-import";
 import sharp from "sharp";
 import { database } from "./database";
@@ -128,7 +129,7 @@ export async function tripRequest(
   request: NextRequest,
   id?: string,
   cover = false,
-  mode?: "discussion" | "gallery" | "tracks" | "flight",
+  mode?: "discussion" | "gallery" | "tracks" | "flight" | "places",
   trackId?: string,
 ) {
   try {
@@ -145,6 +146,21 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "places") {
+      const data = await request.json().catch(() => null);
+      if (
+        typeof data?.input !== "string" ||
+        data.input.trim().length < 2 ||
+        data.input.length > 250
+      )
+        return result({ error: "Invalid location." }, 422);
+      const access = await database().query(
+        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor'))`,
+        [hash, id],
+      );
+      if (!access.rowCount) return result({ error: "Trip unavailable." }, 403);
+      return await suggestPlaces(data.input.trim(), data.airport === true);
+    }
     if (id && mode === "flight") {
       const data = await request.json().catch(() => null);
       if (

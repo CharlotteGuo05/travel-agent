@@ -48,3 +48,7 @@ test("flights require local times and airport information", () => {
     }),
   ).toEqual({});
 });
+test("activity categories match the itinerary picker", () => {
+  expect(check({ activityType: "Shopping" })).toEqual({});
+  expect(check({ activityType: "unknown" })).toHaveProperty("activityType");
+});

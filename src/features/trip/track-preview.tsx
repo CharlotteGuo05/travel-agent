@@ -170,7 +170,10 @@ export function TrackPreview({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="mb-1 text-xs text-muted capitalize">
-                {t.kind} · {t.status}
+                {t.activityType && t.activityType !== "Other"
+                  ? t.activityType
+                  : t.kind}{" "}
+                · {t.status}
               </p>
               <Dialog.Title className="text-xl font-semibold wrap-anywhere">
                 {t.title}
@@ -200,7 +203,22 @@ export function TrackPreview({
               <X size={18} />
             </Dialog.Close>
           </div>
-          {t.location && <p className="text-sm wrap-anywhere">{t.location}</p>}
+          {t.location && (
+            <a
+              className="text-sm text-accent wrap-anywhere"
+              href={
+                "https://www.google.com/maps/search/?api=1&query=" +
+                encodeURIComponent(t.location) +
+                (t.placeId
+                  ? "&query_place_id=" + encodeURIComponent(t.placeId)
+                  : "")
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t.location} ↗
+            </a>
+          )}
           <PrivateDetails key={path} path={path} />
           {t.notes && (
             <p className="text-sm whitespace-pre-wrap wrap-anywhere">

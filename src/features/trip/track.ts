@@ -7,6 +7,13 @@ export const kinds = [
   "Restaurant",
   "Reservation",
 ];
+export const activityTypes = [
+  "Sightseeing",
+  "Entertainment",
+  "Shopping",
+  "Transportation",
+  "Other",
+];
 export const blankTrack = {
   kind: "activity",
   title: "",
@@ -18,6 +25,8 @@ export const blankTrack = {
   endTime: "",
   endTimeZone: "",
   location: "",
+  activityType: "",
+  placeId: "",
   notes: "",
   bring: "",
   airline: "",
@@ -45,10 +54,17 @@ export function validateTrack(values: Fields, start: string, end: string) {
     validDate(date) && date >= start && date <= end;
   if (!kinds.some((k) => k.toLowerCase() === values.kind))
     errors.kind = "Choose a type.";
+  if (values.activityType && !activityTypes.includes(values.activityType))
+    errors.activityType = "Choose an activity type.";
   if (!["pending", "booked"].includes(values.status))
     errors.status = "Choose a status.";
   for (const field of Object.keys(blankTrack) as (keyof Fields)[]) {
-    const max = field === "notes" || field === "bring" ? 4000 : 250;
+    const max =
+      field === "placeId"
+        ? 1024
+        : field === "notes" || field === "bring"
+          ? 4000
+          : 250;
     if (values[field].length > max)
       errors[field] = "Use at most " + max + " characters.";
   }

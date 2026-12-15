@@ -12,6 +12,7 @@ import {
   X,
   ArrowUpRight,
 } from "lucide-react";
+import { LocationSearch } from "./location-search";
 import { Button } from "../../components/ui/primitives";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -21,6 +22,7 @@ import {
   type FlightInfo,
 } from "./booking";
 import {
+  activityTypes,
   blankTrack,
   validateTrack,
   type Fields,
@@ -136,6 +138,7 @@ function Editor({
   const [message, setMessage] = useState("");
   const requestId = useRef("");
   const lock = useRef(false);
+  const activity = draft.kind === "activity";
   const flight = draft.kind === "flight",
     hotel = draft.kind === "hotel";
   const input =
@@ -192,6 +195,7 @@ function Editor({
     setDraft({
       ...blankTrack,
       kind,
+      activityType: kind === "activity" ? "Other" : "",
       date: day,
       timeZone: zone,
       endTimeZone: zone,
@@ -391,6 +395,9 @@ function Editor({
   const summary = (
     <div className="grid gap-1 rounded-2xl bg-canvas p-4 text-sm wrap-anywhere">
       <strong className="text-lg">{draft.title || draft.flightNumber}</strong>
+      {draft.location && draft.location !== draft.title && (
+        <span>{draft.location}</span>
+      )}
       {flight && (
         <span>
           {draft.departure} → {draft.arrival}
@@ -407,14 +414,35 @@ function Editor({
       )}
     </div>
   );
+  const locationField = (
+    <LocationSearch
+      tripId={tripId}
+      airport={flight}
+      value={draft.location}
+      onChange={(location, placeId) => {
+        setDraft((prev) => ({
+          ...prev,
+          location,
+          placeId,
+          title:
+            !flight && (!prev.title || prev.title === prev.location)
+              ? location
+              : prev.title,
+        }));
+        setErrors({});
+      }}
+    />
+  );
   function next() {
     if (searching || saving) return;
-    if (step === "date" && !issuesFor(["date"])) go("number");
+    if (step === "date" && !issuesFor(["date", "location"])) go("number");
     if (step === "number") void search();
     if (
       step === "details" &&
       !issuesFor([
         "title",
+        "activityType",
+        ...(activity ? ["time" as const] : []),
         "date",
         "location",
         "airline",
@@ -477,7 +505,11 @@ function Editor({
                 ? "Flight"
                 : draft.kind === "restaurant"
                   ? "Restaurant"
-                  : "Others"
+                  : activity
+                    ? base
+                      ? "Edit activity"
+                      : "Add an activity"
+                    : "Reservation"
             : step === "review" && base
               ? "Edit Trip Track"
               : labels[step]}
@@ -506,7 +538,7 @@ function Editor({
                   ["flight", "Flight", Plane],
                   ["hotel", "Hotel", BedDouble],
                   ["restaurant", "Restaurant", Utensils],
-                  ["activity", "Others", Shapes],
+                  ["activity", "Activity", Shapes],
                 ] as const
               ).map(([kind, label, Icon]) => (
                 <button
@@ -521,7 +553,12 @@ function Editor({
               ))}
             </div>
           )}
-          {step === "date" && field("date", "Departure date", "date")}
+          {step === "date" && (
+            <>
+              {locationField}
+              {field("date", "Departure date", "date")}
+            </>
+          )}
           {step === "number" && (
             <>
               {field("flightNumber", "Flight number")}
@@ -568,39 +605,77 @@ function Editor({
             ))}
           {step === "details" && (
             <>
-              {["activity", "reservation"].includes(draft.kind) &&
-                field("kind", "Type", "select", ["Activity", "Reservation"])}
-              {field(
-                "title",
-                hotel
-                  ? "Hotel name"
-                  : draft.kind === "restaurant"
-                    ? "Restaurant name"
-                    : "Name",
+              {activity && <h3 className="font-semibold">Activity details</h3>}
+              {locationField}
+              {activity ? (
+                <>
+                  <label className="grid rounded-xl border border-line px-4 py-2 text-xs text-muted focus-within:ring-2">
+                    Activity type
+                    <select
+                      aria-label="Activity type"
+                      className="w-full bg-transparent text-base text-[#202324] outline-none"
+                      value={draft.activityType || "Other"}
+                      onChange={(e) => set("activityType", e.target.value)}
+                    >
+                      {activityTypes.map((type) => (
+                        <option key={type}>{type}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    {field("date", "Date", "date")}
+                    {field("time", "Time", "time")}
+                  </div>
+                  {field("title", "Itinerary title")}
+                  {field("notes", "Activity description", "textarea")}
+                  <details open={errors.bring ? true : undefined}>
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      Things to bring
+                    </summary>
+                    {field("bring", "Things to bring", "textarea")}
+                  </details>
+                </>
+              ) : (
+                <>
+                  {field(
+                    "title",
+                    hotel
+                      ? "Hotel name"
+                      : draft.kind === "restaurant"
+                        ? "Restaurant name"
+                        : "Name",
+                  )}
+                  {(!flight || base || steps.includes("review")) &&
+                    field(
+                      "date",
+                      hotel
+                        ? "Check-in date"
+                        : flight
+                          ? "Departure date"
+                          : "Date",
+                      "date",
+                    )}
+                  {hotel && field("endDate", "Check-out date", "date")}
+                  {flight && (
+                    <div className="grid grid-cols-2 gap-3">
+                      {field("airline", "Airline")}
+                      {field("flightNumber", "Flight number")}
+                      {field("departure", "Departure airport")}
+                      {field("arrival", "Arrival airport")}
+                    </div>
+                  )}
+
+                  <details
+                    open={errors.notes || errors.bring ? true : undefined}
+                  >
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      Notes & things to bring
+                    </summary>
+                    {field("notes", "Notes", "textarea")}
+                    {field("bring", "Things to bring", "textarea")}
+                  </details>
+                </>
               )}
-              {(!flight || base || steps.includes("review")) &&
-                field(
-                  "date",
-                  hotel ? "Check-in date" : flight ? "Departure date" : "Date",
-                  "date",
-                )}
-              {hotel && field("endDate", "Check-out date", "date")}
-              {flight && (
-                <div className="grid grid-cols-2 gap-3">
-                  {field("airline", "Airline")}
-                  {field("flightNumber", "Flight number")}
-                  {field("departure", "Departure airport")}
-                  {field("arrival", "Arrival airport")}
-                </div>
-              )}
-              {field("location", "Location")}
-              <details open={errors.notes || errors.bring ? true : undefined}>
-                <summary className="cursor-pointer text-sm font-semibold">
-                  Notes & things to bring
-                </summary>
-                {field("notes", "Notes", "textarea")}
-                {field("bring", "Things to bring", "textarea")}
-              </details>
             </>
           )}
           {step === "status" && (
@@ -614,7 +689,15 @@ function Editor({
                     className={pill}
                     onClick={() => {
                       set("status", label.toLowerCase());
-                      go(label === "Booked" && imported ? "booking" : "time");
+                      go(
+                        activity
+                          ? label === "Booked"
+                            ? "booking"
+                            : "review"
+                          : label === "Booked" && imported
+                            ? "booking"
+                            : "time",
+                      );
                     }}
                   >
                     {label}
