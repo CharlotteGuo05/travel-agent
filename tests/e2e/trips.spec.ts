@@ -132,4 +132,29 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await page.goto("/trips");
   await expect(page.getByRole("heading", { name: "Past Trips" })).toBeVisible();
   await expect(page.getByText("Completed")).toBeVisible();
+  expect(
+    (
+      await client.patch(path, {
+        headers,
+        multipart: { ...fields, keepImage: "1" },
+      })
+    ).status(),
+  ).toBe(200);
+  expect((await client.get(path + "/cover")).status()).toBe(200);
+  expect(
+    (
+      await request.delete(path, { headers, data: { name: "Denver" } })
+    ).status(),
+  ).toBe(401);
+  expect(
+    (
+      await client.delete(path, { headers, data: { name: "Wrong name" } })
+    ).status(),
+  ).toBe(404);
+  expect((await client.get(path)).status()).toBe(200);
+  expect(
+    (await client.delete(path, { headers, data: { name: "Denver" } })).status(),
+  ).toBe(200);
+  expect((await client.get(path)).status()).toBe(404);
+  expect((await client.get(path + "/cover")).status()).toBe(404);
 });
