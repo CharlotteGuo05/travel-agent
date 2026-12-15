@@ -96,6 +96,13 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       );
       await click("Find flight");
       await expect(dialog.getByText("Failed to import")).toBeVisible();
+      await expect(dialog.getByRole("alert")).toContainText("No flight found");
+      await click("Try again");
+      await page.route("**/flights", (r) => r.fulfill({ status: 504 }), {
+        times: 1,
+      });
+      await click("Find flight");
+      await expect(dialog.getByRole("alert")).toContainText("timed out");
       await click("Try again");
       await page.route(
         "**/flights",

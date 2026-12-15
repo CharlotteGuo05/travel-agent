@@ -157,7 +157,14 @@ export async function tripRequest(
         [hash, id, data.date],
       );
       if (!allowed.rowCount) return result({ error: "Trip unavailable." }, 403);
-      const options = await lookup(data.date, data.number).catch(() => null);
+      const options = await lookup(data.date, data.number).catch(
+        (error: unknown) =>
+          error instanceof Error && error.name === "TimeoutError"
+            ? "timeout"
+            : null,
+      );
+      if (options === "timeout")
+        return result({ error: "Flight search timed out." }, 504);
       return options
         ? result({ options })
         : result({ error: "Flight search is unavailable." }, 503);

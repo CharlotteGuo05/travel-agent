@@ -221,6 +221,13 @@ function Editor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ number, date: draft.date }),
       });
+      if (response.status === 504) {
+        go("failed");
+        setMessage(
+          "Flight search timed out. Try again or enter the flight manually.",
+        );
+        return;
+      }
       if (!response.ok) throw Error();
       const { options: matches } = await response.json();
       if (!matches.length) {

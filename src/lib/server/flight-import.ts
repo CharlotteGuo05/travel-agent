@@ -61,12 +61,11 @@ export async function lookup(date: string, number: string) {
       "/flights/number/" +
       encodeURIComponent(number) +
       "/" +
-      date +
-      "?withLocation=true&withFlightPlan=false",
+      date,
     {
       headers: { "X-RapidAPI-Key": key, "X-RapidAPI-Host": host },
       redirect: "error",
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(30000),
       cache: "no-store",
     },
   );
