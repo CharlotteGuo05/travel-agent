@@ -109,7 +109,7 @@ function Days({
           {filter !== "all" && (
             <button
               onClick={() => setFilter("all")}
-              className="glass-pill rounded-full bg-mint px-3 py-1 text-sm capitalize"
+              className={`glass-pill rounded-full px-3 py-1 text-sm capitalize ${filter}`}
             >
               {filter} ×
             </button>
@@ -238,7 +238,7 @@ function Days({
                     </>
                   )}
                   <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
-                  <div className="glass-widget relative rounded-[22px] p-4">
+                  <div className="glass-widget relative rounded-card p-4">
                     <TrackPreview tripId={tripId} track={t} event={event} />
                     <div className="flex items-center gap-2 text-label text-muted capitalize">
                       <Icon size={17} className="shrink-0 text-accent" />
@@ -248,9 +248,7 @@ function Days({
                       <span
                         className={
                           "glass-pill ml-auto rounded-full px-2 py-1 " +
-                          (t.status === "booked"
-                            ? "booked bg-emerald-50 text-emerald-800"
-                            : "bg-neutral-pill text-muted")
+                          (t.status === "booked" ? "booked" : "pending")
                         }
                       >
                         {t.status}
@@ -455,7 +453,7 @@ export function TripHeader({
                       }}
                     />
                   ) : (
-                    <p className="text-[28px] leading-[34px] font-semibold">
+                    <p className="text-[28px] leading-[34px] font-normal">
                       {city
                         ? city.city + ", " + city.country
                         : legacy || "Untitled Trip"}

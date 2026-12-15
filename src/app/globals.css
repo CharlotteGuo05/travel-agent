@@ -1,19 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "Helvetica Neue", Arial, sans-serif;
-  --color-ink: #102b46;
-  --color-muted: #35526b;
-  --color-line: #afcfe4;
+  --font-sans: "Helvetica Neue", "Inter", system-ui, sans-serif;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --radius-3xl: 2rem;
+  --color-ink: #20252b;
+  --color-muted: #525f6b;
+  --color-line: #d7dfe6;
   --color-surface: #ffffff;
   --color-canvas: #ffffff;
-  --color-accent: #005e9e;
-  --color-mint: #d2efff;
-  --color-neutral-pill: #e7f5ff;
-  --radius-card: 1.25rem;
+  --color-accent: #385f81;
+  --color-mint: #d6e7f5;
+  --color-neutral-pill: #edf3f8;
+  --radius-card: 1.75rem;
   --shadow-card: 0 4px 16px rgb(0 0 0 / 5%);
   --text-label: 0.8125rem;
-  --spacing-gutter: clamp(1rem, 5vw, 1.25rem);
+  --spacing-gutter: clamp(1rem, 5vw, 1.75rem);
 }
 @layer base {
   body {
@@ -40,7 +43,7 @@
 }
 
 body:has([data-trip-detail]) {
-  background: transparent;
+  background: var(--color-canvas);
   color: var(--color-ink);
 }
 body:has([data-trip-detail]) > header {
@@ -62,69 +65,39 @@ body:has([data-trip-detail]) main {
   }
 }
 
-/* Keep the sky stationary while the layers above it scroll. */
 body {
   min-height: 100svh;
-  isolation: isolate;
-  background: #dff3ff;
+  background: var(--color-canvas);
+  letter-spacing: -0.012em;
 }
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 86% 42% at 5% 28%, #fff9 12%, transparent 77%),
-    radial-gradient(ellipse 92% 51% at 104% 42%, #76d8ff9e, transparent 66%),
-    radial-gradient(ellipse 110% 46% at 40% 112%, #7bbcffaa, transparent 85%),
-    radial-gradient(ellipse 80% 40% at -6% 66%, #86e7fb88, transparent 76%),
-    linear-gradient(
-      158deg,
-      #89ceff 0%,
-      #cdeeff 26%,
-      #f3faff 52%,
-      #c6eaff 74%,
-      #e9faff
-    );
+h1,
+h2,
+h3 {
+  letter-spacing: -0.03em;
 }
+/* White rim, soft lower edge and a small cast shadow on a white canvas. */
 .glass,
 .glass-widget,
 .glass-pill,
 .day-tile,
 .sky-action {
-  background: #f2faff;
-  border: 1px solid #ffffffcc;
+  background: #f6f7f8;
+  border: 1px solid #ffffffed;
   box-shadow:
-    inset 0 1px 1px #fff,
-    inset 0 -1px 2px #ffffffb3,
-    0 5px 18px #285f9414,
-    0 1px 3px #1641640a;
+    inset 2px 3px 5px #fff,
+    inset -2px -3px 6px #34445409,
+    0 2px 3px #2633430c,
+    3px 7px 15px #26334313;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .glass,
-  .glass-widget,
-  .glass-pill,
-  .day-tile {
-    background: linear-gradient(
-      143deg,
-      #ffffffdb 0%,
-      #ffffff62 45%,
-      #e8f7ff8a 76%,
-      #ffffffb8 100%
-    );
-  }
-  .glass,
   .glass-widget {
-    -webkit-backdrop-filter: blur(18px) saturate(135%);
-    backdrop-filter: blur(18px) saturate(135%);
+    background: linear-gradient(145deg, #ffffffed, #eff1f3ba 58%, #fafafaee);
+    -webkit-backdrop-filter: blur(18px) saturate(90%);
+    backdrop-filter: blur(18px) saturate(90%);
   }
-  .glass {
-    background: linear-gradient(145deg, #ffffffed, #e7f7ffbb 64%, #fffefeec);
-    box-shadow:
-      inset 0 1px 0 white,
-      inset 0 -2px 4px #ffffff87,
-      0 8px 26px #133d632b;
+  .glass-widget {
+    background: linear-gradient(148deg, #ffffffca, #f2f3f4db 60%, #f7f8f9e0);
   }
   .glass .glass,
   .glass .glass-widget,
@@ -132,38 +105,44 @@ body::before {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .glass-sheet {
+    background: linear-gradient(148deg, #fff, #f5f6f7ed 55%, #fffffffa);
+  }
   .glass-pill,
   .day-tile {
-    background: linear-gradient(155deg, #ffffffed, #fff6 52%, #deefff99);
-    box-shadow:
-      inset 0 1px 1px #fff,
-      inset 0 -2px 4px #ffffffa6,
-      0 2px 6px #28639914;
+    background: linear-gradient(145deg, #ffffffeb, #edeff1c9 70%, #f8f9fae6);
   }
-  .glass-pill.booked {
-    background: linear-gradient(155deg, #edfff9, #90efce7a 68%, #b3ffed99);
-    color: #075f49;
-  }
-  .glass-sheet {
-    background: linear-gradient(148deg, #f8fdfff5, #d9f1ffeb 58%, #eefaffe8);
-  }
+}
+.glass-pill,
+.day-tile {
+  box-shadow:
+    inset 1px 2px 3px white,
+    inset -1px -2px 3px #4553610a,
+    1px 3px 6px #26334315;
+}
+.glass-pill.booked {
+  background: linear-gradient(145deg, #e0eef9, #bdd6eb);
+  color: #284b6a;
+}
+.glass-pill.pending {
+  background: linear-gradient(145deg, #f1f6fb, #dae6f1);
+  color: #435e77;
 }
 .sky-action,
 .day-tile[aria-pressed="true"],
 .glass-pill[aria-pressed="true"] {
-  background: linear-gradient(
-    157deg,
-    #bcf1ff 2%,
-    #69caff 49%,
-    #52b4fa 78%,
-    #93e2ff
-  );
-  color: #072f51;
-  border-color: #ddf7ff;
+  background: linear-gradient(150deg, #e3f2ff, #b5d3ec 72%, #d3e7f6);
+  color: #244765;
+  border-color: #eef8ff;
   box-shadow:
-    inset 0 1px 2px white,
-    inset 0 -2px 5px #c1f0ffab,
-    0 4px 12px #1269af26;
+    inset 1px 2px 3px white,
+    inset -2px -3px 5px #678aa220,
+    2px 4px 9px #31495e22;
+}
+.day-tile[aria-pressed="true"] {
+  box-shadow:
+    inset 2px 3px 5px #43668535,
+    inset -2px -3px 5px #ffffffbd;
 }
 @media (hover: hover) {
   .sky-action:enabled:hover,
@@ -180,9 +159,7 @@ body::before {
   background-color: #ffffffde;
 }
 .sky-cover {
-  background:
-    radial-gradient(ellipse at 18% 5%, #fff9, transparent 54%),
-    linear-gradient(145deg, #c9f5ff77, #83cfff77 55%, #ddfaff99);
+  background: linear-gradient(145deg, #fcfcfc, #eceef0 65%, #f8f9fa);
 }
 .floating-nav {
   bottom: calc(12px + env(safe-area-inset-bottom));
@@ -199,7 +176,7 @@ html {
 .day-tile {
   outline-offset: -3px;
   position: relative;
-  border-radius: 1rem;
+  border-radius: 1.125rem;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -219,7 +196,7 @@ html {
     transform 160ms;
 }
 .day-tile[aria-pressed="true"] {
-  color: #072f51;
+  color: #244765;
 }
 .day-tile[aria-pressed="true"]::after {
   opacity: 1;
@@ -247,9 +224,6 @@ html {
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  body::before {
-    display: none;
-  }
   body,
   .glass,
   .glass-widget,
@@ -259,6 +233,7 @@ html {
   .sky-action,
   .day-tile[aria-pressed="true"],
   .glass-pill[aria-pressed="true"],
+  .glass-pill.pending,
   .glass-pill.booked,
   .glass .glass {
     background: Canvas;

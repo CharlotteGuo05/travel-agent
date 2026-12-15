@@ -51,15 +51,17 @@ export function Pill({
   tone = "positive",
 }: {
   children: ReactNode;
-  tone?: "positive" | "neutral";
+  tone?: "positive" | "neutral" | "booked" | "pending";
 }) {
   return (
     <span
       className={clsx(
         "glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
-        tone === "positive"
-          ? "bg-neutral-pill text-ink"
-          : "bg-neutral-pill text-muted",
+        tone === "booked" || tone === "pending"
+          ? tone
+          : tone === "positive"
+            ? "bg-neutral-pill text-ink"
+            : "bg-neutral-pill text-muted",
       )}
     >
       {children}
@@ -70,7 +72,7 @@ export function Pill({
 export function StatusPill({ status }: { status: "Booked" | "Pending" }) {
   const booked = status === "Booked";
   return (
-    <Pill tone={booked ? "positive" : "neutral"}>
+    <Pill tone={booked ? "booked" : "pending"}>
       {booked ? <Check size={14} /> : <Clock3 size={14} />}
       {status}
     </Pill>

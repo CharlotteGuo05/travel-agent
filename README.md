@@ -105,8 +105,8 @@ Selecting a Google suggestion makes an additional Place Details request for the 
 
 Each flight has one card on departure day. The timeline marks both local times. Overnight arrivals and arrivals separated by an intervening event get a compact arrival marker that opens the same booking. Each hotel stay produces Check-in and Check-out cards. Both cards open the same Trip Track and private booking details. Editing or deleting either updates the whole booking. Other plans appear once. The day view sorts timed cards by actual instant, breaking ties by creation time. Anytime entries follow. Booking status filters apply to both endpoints. No migration is needed for this view.
 
-## Sky Blue Liquid Glass and optional weather
+## White Liquid Glass with soft blue accents and optional weather
 
-PR #9 uses a sky gradient behind translucent widgets, glossy pills, blue actions and floating controls. Booking references and ticket media keep opaque backing. Reduced motion, reduced transparency, forced colors and browsers without backdrop filtering have fallbacks.
+PR #9 uses a pure white canvas, translucent relief on widgets, soft blue actions and distinct blue tones for Booked and Pending. Booking references and ticket media keep opaque backing. Reduced motion, reduced transparency, forced colors and browsers without backdrop filtering have fallbacks.
 
 Show weather requests a 16-day forecast from [Open-Meteo](https://open-meteo.com/) for each saved Trip city when the selected day is within the local forecast window. Daily lows and highs use °C. The browser sends city coordinates and time zone without cookies, referrer, trip dates, accounts or booking data. The provider receives the browser IP. Results stay in component memory while open. Switching dates reuses the forecast. Older trips and distant dates get no invented readings. The Trip has a list of destinations but no per-day city assignments, so every saved city is shown. This integration uses the free noncommercial service for private testing. Check [terms and attribution](https://open-meteo.com/en/terms) before commercial deployment.

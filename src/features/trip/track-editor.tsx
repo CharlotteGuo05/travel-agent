@@ -773,7 +773,7 @@ function Editor({
                   <button
                     type="button"
                     key={label}
-                    className={pill}
+                    className={`${pill} ${label.toLowerCase()}`}
                     onClick={() => {
                       set("status", label.toLowerCase());
                       go(
