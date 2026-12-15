@@ -1,3 +1,4 @@
+import { TimePicker } from "../../components/ui/pickers";
 import { useRef, useState, useEffect } from "react";
 import {
   Ellipsis,
@@ -39,6 +40,8 @@ type Props = {
   day: string;
   zone: string;
   track?: Track;
+  event?: string;
+  ending?: boolean;
   changed: (day: string, tracks: Track[]) => void;
 };
 
@@ -55,23 +58,25 @@ export function TrackEditor(props: Props) {
       <Dialog.Trigger asChild>
         {props.track ? (
           <button
-            aria-label={"Edit " + props.track.title}
-            className="relative -my-2 -mr-2 grid size-10 place-items-center rounded-full hover:bg-canvas"
+            aria-label={["Edit", props.event, props.track.title]
+              .filter(Boolean)
+              .join(" ")}
+            className="relative -my-2.5 -mr-2.5 grid size-11 place-items-center rounded-full hover:bg-neutral-pill"
           >
             <Ellipsis size={17} />
           </button>
         ) : (
-          <Button className="ml-auto bg-[#202324]">
+          <Button className="ml-auto">
             <Plus size={16} />
             Add to Trip
           </Button>
         )}
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/25" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] max-w-lg overflow-y-auto rounded-t-[2rem] bg-white shadow-xl"
+          className="glass glass-sheet pop-in safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] max-w-lg overflow-y-auto rounded-t-3xl bg-white shadow-xl"
         >
           {open && (
             <Editor
@@ -116,6 +121,7 @@ function Editor({
   last,
   day,
   zone,
+  ending,
   track,
   changed,
   saving,
@@ -148,7 +154,7 @@ function Editor({
   const [fallback, warn] = useState(false);
   const lookup = useRef(0);
   const input =
-    "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal";
+    "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-transparent px-3 py-2 text-base font-normal";
   const [steps, setSteps] = useState<Step[]>(track ? ["review"] : ["options"]);
   const step = steps[steps.length - 1];
   const quick = simple && !base && !steps.includes("review");
@@ -317,6 +323,15 @@ function Editor({
           error={errors[key]}
         />
       );
+    if (type === "time")
+      return (
+        <TimePicker
+          label={label}
+          value={draft[key]}
+          onChange={(time) => set(key, time)}
+          error={errors[key]}
+        />
+      );
     const props = {
       className: input,
       value: draft[key],
@@ -346,12 +361,7 @@ function Editor({
         ) : type === "textarea" ? (
           <textarea {...props} rows={2} />
         ) : (
-          <input
-            {...props}
-            type={type}
-            min={type === "date" ? first : undefined}
-            max={type === "date" ? last : undefined}
-          />
+          <input {...props} type={type} />
         )}
         {errors[key] && (
           <span role="alert" className="text-xs text-red-800">
@@ -404,7 +414,10 @@ function Editor({
         return;
       }
       close();
-      changed(remove ? day : data.item.date, data.tracks);
+      changed(
+        remove ? day : ending ? data.item.endDate || day : data.item.date,
+        data.tracks,
+      );
     } catch {
       setMessage("Could not sync. Your entries are still here. Try again.");
     } finally {
@@ -413,9 +426,9 @@ function Editor({
     }
   }
   const pill =
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#f3f4f5] px-4 py-2 text-sm font-semibold text-[#191b1c] hover:bg-neutral-200";
+    "inline-flex min-h-11 items-center justify-center gap-2 glass-pill rounded-full bg-neutral-pill px-4 py-2 text-sm font-semibold text-ink hover:bg-neutral-200";
   const summary = (
-    <div className="grid gap-1 rounded-2xl bg-canvas p-4 text-sm wrap-anywhere">
+    <div className="grid gap-1 glass-widget rounded-2xl bg-neutral-pill p-4 text-sm wrap-anywhere">
       <strong className="text-lg">{draft.title || draft.flightNumber}</strong>
       {draft.location && draft.location !== draft.title && (
         <span>{draft.location}</span>
@@ -546,7 +559,7 @@ function Editor({
         {steps.length === 1 ? (
           <Dialog.Close
             aria-label="Close"
-            className="grid size-10 place-items-center rounded-full bg-canvas"
+            className="grid size-11 place-items-center glass-pill rounded-full bg-neutral-pill"
           >
             <X size={19} />
           </Dialog.Close>
@@ -554,7 +567,7 @@ function Editor({
           <button
             disabled={saving || searching}
             aria-label="Back"
-            className="grid size-10 place-items-center rounded-full bg-canvas"
+            className="grid size-11 place-items-center glass-pill rounded-full bg-neutral-pill"
             onClick={back}
           >
             <ChevronLeft size={20} />
@@ -588,7 +601,7 @@ function Editor({
         {steps.length > 1 && (
           <Dialog.Close
             aria-label="Close"
-            className="grid size-10 place-items-center"
+            className="grid size-11 place-items-center"
           >
             <X size={18} />
           </Dialog.Close>
@@ -687,7 +700,7 @@ function Editor({
                     Activity type
                     <select
                       aria-label="Activity type"
-                      className="w-full bg-transparent text-base text-[#202324] outline-none"
+                      className="w-full bg-transparent text-base text-ink outline-none"
                       value={draft.activityType || "Other"}
                       onChange={(e) => set("activityType", e.target.value)}
                     >
@@ -765,7 +778,7 @@ function Editor({
                   <button
                     type="button"
                     key={label}
-                    className={pill}
+                    className={`${pill} ${label.toLowerCase()}`}
                     onClick={() => {
                       set("status", label.toLowerCase());
                       go(
@@ -1002,7 +1015,7 @@ function Editor({
             </p>
           )}
           {latest && (
-            <div className="grid gap-2 rounded-xl bg-canvas p-3 text-sm">
+            <div className="grid gap-2 rounded-xl bg-neutral-pill p-3 text-sm">
               <strong>Latest version</strong>
               <p className="wrap-anywhere">
                 {[
@@ -1063,7 +1076,7 @@ function Editor({
                 </Button>
               )}
               <Button
-                className="flex-1 bg-[#202324]"
+                className="flex-1"
                 type="submit"
                 disabled={
                   saving ||

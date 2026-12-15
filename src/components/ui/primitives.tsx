@@ -10,9 +10,9 @@ const button = cva(
   {
     variants: {
       variant: {
-        primary: "bg-ink text-white hover:bg-accent",
-        secondary: "bg-surface border border-line hover:bg-mint",
-        icon: "size-11 p-0 bg-surface border border-line hover:bg-mint",
+        primary: "sky-action",
+        secondary: "glass-pill text-ink",
+        icon: "size-11 p-0 glass-pill text-ink",
       },
     },
     defaultVariants: { variant: "primary" },
@@ -40,10 +40,7 @@ export function Button({
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={twMerge(
-        "min-w-0 rounded-card bg-surface border border-line p-4 shadow-card",
-        className,
-      )}
+      className={twMerge("glass-widget min-w-0 rounded-card p-4", className)}
       {...props}
     />
   );
@@ -54,15 +51,17 @@ export function Pill({
   tone = "positive",
 }: {
   children: ReactNode;
-  tone?: "positive" | "neutral";
+  tone?: "positive" | "neutral" | "countdown" | "booked" | "pending";
 }) {
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
-        tone === "positive"
-          ? "bg-mint text-accent"
-          : "bg-neutral-pill text-muted",
+        "glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
+        tone !== "positive" && tone !== "neutral"
+          ? tone
+          : tone === "positive"
+            ? "bg-neutral-pill text-ink"
+            : "bg-neutral-pill text-muted",
       )}
     >
       {children}
@@ -73,7 +72,7 @@ export function Pill({
 export function StatusPill({ status }: { status: "Booked" | "Pending" }) {
   const booked = status === "Booked";
   return (
-    <Pill tone={booked ? "positive" : "neutral"}>
+    <Pill tone={booked ? "booked" : "pending"}>
       {booked ? <Check size={14} /> : <Clock3 size={14} />}
       {status}
     </Pill>

@@ -67,7 +67,7 @@ export function Gallery({
     <>
       <div
         className={
-          "relative grid aspect-[2.55] gap-1 overflow-hidden rounded-b-2xl " +
+          "glass-widget relative grid h-48 w-full sm:h-64 gap-1 overflow-hidden rounded-3xl border border-line " +
           (gallery.length ? "grid-cols-[2fr_1fr]" : "grid-cols-1")
         }
       >
@@ -102,7 +102,7 @@ export function Gallery({
           <button
             onClick={() => view(0)}
             className={
-              "absolute bottom-3 flex min-h-9 items-center gap-1 rounded-full bg-white/95 px-3 text-xs font-semibold shadow-card " +
+              "glass absolute bottom-3 flex min-h-11 items-center gap-1 rounded-full px-3 text-xs font-semibold " +
               (gallery.length ? "right-3" : "left-3")
             }
           >

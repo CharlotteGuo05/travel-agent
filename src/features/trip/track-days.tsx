@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+import { DatePicker } from "../../components/ui/pickers";
+import { useRef, useEffect } from "react";
 import { CalendarDays } from "lucide-react";
 import { validDate } from "./model";
 const ms = 86400000;
@@ -25,7 +26,6 @@ export function TrackDays({
   onChange: (day: string) => void;
   error?: string;
 }) {
-  const [calendar, open] = useState(false);
   const selected = useRef<HTMLButtonElement>(null);
   const count = 1 + (Date.parse(last) - Date.parse(first)) / ms;
   const index = validDate(value)
@@ -56,9 +56,8 @@ export function TrackDays({
               aria-pressed={key === value}
               onClick={() => {
                 onChange(key);
-                open(false);
               }}
-              className="grid size-14 shrink-0 place-content-center rounded-xl bg-canvas text-sm font-semibold aria-pressed:bg-[#202324] aria-pressed:text-white"
+              className="day-tile grid size-14 shrink-0 place-content-center text-sm font-semibold"
             >
               <span className="text-[10px] font-normal uppercase">
                 {fmt.format(d)}
@@ -67,27 +66,22 @@ export function TrackDays({
             </button>
           );
         })}
-        <button
-          type="button"
-          className="flex w-28 shrink-0 items-center gap-1 rounded-xl border border-line px-2 text-xs font-medium"
-          aria-expanded={calendar}
-          onClick={() => open(!calendar)}
-        >
-          <CalendarDays className="shrink-0" size={16} />
-          Select another day
-        </button>
-      </div>
-      {calendar && (
-        <input
-          className="mt-2 block min-h-11 w-full rounded-xl border border-line px-3"
-          aria-label={label + " calendar"}
-          type="date"
+        <DatePicker
+          label={label}
+          value={value}
           min={first}
           max={last}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      )}
+          onChange={onChange}
+        >
+          <button
+            type="button"
+            className="glass-pill flex w-28 shrink-0 items-center gap-1 rounded-xl border border-line px-2 text-xs font-medium"
+          >
+            <CalendarDays className="shrink-0" size={16} />
+            Select another day
+          </button>
+        </DatePicker>
+      </div>
       {error && (
         <p role="alert" className="text-xs text-red-800">
           {error}

@@ -69,13 +69,51 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   });
   const { id } = await created.json();
   const endpoint = "/api/trips/" + id + "/tracks";
+  await page.clock.setFixedTime(new Date("2027-04-02T14:00:00Z"));
+  let forecasts = 0;
+  await page.route("https://api.open-meteo.com/**", (route) => {
+    forecasts++;
+    return route.fulfill({
+      json: {
+        daily: {
+          time: ["2027-04-02", "2027-04-03"],
+          weather_code: [71, 0],
+          temperature_2m_min: [-3, 1],
+          temperature_2m_max: [2, 8],
+        },
+      },
+    });
+  });
   await page.goto("/trips/" + id + "?date=2027-04-02");
+  await page.getByRole("button", { name: "Show weather" }).click();
+  const weather = page.getByRole("region", { name: "Weather" });
+  await expect(weather).toContainText("Snow");
+  await page.getByRole("button", { name: /April 3, 2027/ }).click();
+  await expect(weather).toContainText("Clear");
+  expect(forecasts).toBe(1);
+  await page.getByRole("button", { name: /April 2, 2027/ }).click();
+  await page.getByRole("button", { name: "Hide weather" }).click();
   const dialog = page.getByRole("dialog");
   const field = (name: string) => dialog.getByLabel(name, { exact: true });
   const save = () =>
     dialog.getByRole("button", { name: "Add to Trip" }).click();
   const days = (label: string) =>
     dialog.getByRole("group", { name: label, exact: true });
+  async function chooseTime(name: string, hour: string) {
+    await field(name).click();
+    const picker = page.getByRole("dialog", { name, exact: true });
+    for (const [group, value] of [
+      ["Hour", hour],
+      ["Minute", "00"],
+    ]) {
+      await picker
+        .getByRole("group", { name: group })
+        .getByRole("button", { name: value, exact: true })
+        .click();
+    }
+    await picker.getByRole("button", { name: "Done" }).click();
+    await expect(field(name)).toHaveText(hour + ":00");
+  }
   const dateSelected = async (label: string) =>
     expect(
       days(label).getByRole("button", { name: "2027-04-02" }),
@@ -175,18 +213,29 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
           .click();
         await click("Booked");
         await dateSelected("Date");
-        await field("Reservation time").fill("19:00");
+        await days("Date")
+          .getByRole("button", { name: "Select another day" })
+          .click();
+        const calendar = page.getByRole("dialog", {
+          name: "Date",
+          exact: true,
+        });
+        await expect(
+          calendar.getByRole("button", { name: "2027-04-06" }),
+        ).toBeDisabled();
+        await calendar.getByRole("button", { name: "2027-04-02" }).click();
+        await chooseTime("Reservation time", "19");
         await expect(field("End time")).toHaveCount(0);
       } else {
         await field("Location").fill("Example Hotel");
         await click("Continue");
         await click("Pending");
         await dateSelected("Check-in date");
-        await field("Check-in time").fill("15:00");
+        await chooseTime("Check-in time", "15");
         await days("Check-out date")
           .getByRole("button", { name: "2027-04-04" })
           .click();
-        await field("Check-out time").fill("11:00");
+        await chooseTime("Check-out time", "11");
       }
       await expect(
         dialog.getByRole("combobox", { name: /time zone/i }),
@@ -211,6 +260,35 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       page.getByText("Example " + kind, { exact: true }),
     ).toHaveCount(1);
   }
+  const entry = (name: string) =>
+    page.getByRole("listitem", { name, exact: true });
+  await expect(entry("Departure · Example Flight").locator("time")).toHaveText([
+    "11:00",
+    "12:00",
+  ]);
+  await expect(
+    page.getByRole("button", { name: /View .*Example Flight/ }),
+  ).toHaveCount(1);
+  await expect(entry("Check-in · Example Hotel").locator("time")).toHaveText(
+    "15:00",
+  );
+  const selectDay = async (date: string) =>
+    page
+      .getByRole("group", { name: "Trip days" })
+      .getByRole("button", { name: new RegExp(date) })
+      .click();
+  await selectDay("April 3, 2027");
+  await expect(page.getByText("Example Hotel")).toHaveCount(0);
+  await selectDay("April 4, 2027");
+  await expect(entry("Check-out · Example Hotel").locator("time")).toHaveText(
+    "11:00",
+  );
+  await page
+    .getByRole("button", { name: "View Check-out Example Hotel" })
+    .click();
+  await expect(dialog.getByText(/Check-in · 2027-04-02/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await selectDay("April 2, 2027");
   const data = await (await client.get(endpoint + "?date=2027-04-02")).json();
   expect(data.tracks).toHaveLength(4);
   expect(data.tracks).toContainEqual(
@@ -259,8 +337,10 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     dialog.getByText("No private booking details yet."),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("DEN 11:00 → LAX 12:00")).toBeVisible();
-  await page.getByRole("button", { name: "View Example Flight" }).click();
+  await expect(page.getByText("DEN 11:00 → LAX 12:00")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "View Departure Example Flight" })
+    .click();
   await expect(dialog.getByText("DEN 11:00 → LAX 12:00")).toBeVisible();
   await expect(dialog.getByText("TEST123")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Open link" })).toHaveAttribute(
@@ -272,7 +352,9 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     dialog.getByRole("link", { name: "Download test.pdf" }),
   ).toHaveAttribute("download", "test.pdf");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: "Edit Example Flight" }).click();
+  await page
+    .getByRole("button", { name: "Edit Departure Example Flight" })
+    .click();
   await expect(dialog.getByText(/TEST123/)).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Open link" })).toHaveAttribute(
     "href",
@@ -285,14 +367,16 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await field("Name").fill("Updated flight");
   await dialog.getByRole("button", { name: "Continue" }).click();
   await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Updated flight")).toBeVisible();
+  await expect(page.getByText("Updated flight")).toHaveCount(1);
   expect(
     (
       await client.patch(endpoint + "/" + flight.id, { headers, data: flight })
     ).status(),
   ).toBe(409);
   await page.reload();
-  await page.getByRole("button", { name: "Edit Updated flight" }).click();
+  await page
+    .getByRole("button", { name: "Edit Departure Updated flight" })
+    .click();
   await dialog.getByRole("button", { name: "Delete Trip Track" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Updated flight")).toHaveCount(0);

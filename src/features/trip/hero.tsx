@@ -46,8 +46,8 @@ export function Hero({
   }
   return (
     <>
-      <div className="group relative grid min-h-0 place-items-center overflow-hidden bg-linear-to-br from-mint to-accent/25 text-6xl">
-        {src ? (
+      <div className="group relative grid min-h-0 place-items-center overflow-hidden sky-cover text-6xl">
+        {typing ? null : src ? (
           <Image
             unoptimized
             fill
@@ -57,7 +57,7 @@ export function Hero({
           />
         ) : (
           emoji || (
-            <MountainSnow className="text-accent" size={54} strokeWidth={1.2} />
+            <MountainSnow className="text-muted" size={54} strokeWidth={1.2} />
           )
         )}
         {editable && (
@@ -67,7 +67,9 @@ export function Hero({
               autoComplete="off"
               className={
                 "absolute inset-0 size-full touch-manipulation cursor-text text-center text-6xl outline-none " +
-                (typing ? "bg-mint text-ink" : "opacity-0")
+                (typing
+                  ? "bg-transparent text-ink ring-inset ring-2 ring-accent"
+                  : "opacity-0")
               }
               value={typing ? value : emoji}
               onFocus={(e) => {
@@ -121,14 +123,14 @@ export function Hero({
             <button
               aria-label="Upload cover photo"
               onClick={upload}
-              className="absolute right-3 bottom-3 grid size-10 place-items-center rounded-full bg-white/90 text-ink"
+              className="absolute right-3 bottom-3 glass grid size-11 place-items-center rounded-full text-ink"
             >
               <Camera size={18} />
             </button>
             {image && (
               <button
                 aria-label="Remove photo"
-                className="absolute top-2 right-2 grid size-10 place-items-center rounded-full bg-white/90 text-ink transition-opacity group-hover:opacity-100 focus:opacity-100 [@media(hover:hover)]:opacity-0"
+                className="absolute bottom-3 right-16 glass grid size-11 place-items-center rounded-full text-ink transition-opacity group-hover:opacity-100 focus:opacity-100 [@media(hover:hover)]:opacity-0"
                 onClick={() => {
                   setError("");
                   change("");

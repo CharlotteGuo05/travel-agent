@@ -78,7 +78,7 @@ export function LocationSearch({
         </p>
       )}
       {places.length > 0 && (
-        <div className="mt-2 rounded-2xl border border-line bg-surface p-2 shadow-lg">
+        <div className="glass-widget mt-2 rounded-2xl border border-line bg-surface p-2 shadow-lg">
           {places.map((p) => (
             <button
               key={p.id}

@@ -100,3 +100,13 @@ Select a suggestion to fill an editable location name and a Google Place ID. Edi
 Trip Track dates use Trip day buttons and a calendar within the Trip range. Extend the Trip in its header before adding a day outside it. Hotel checkout defaults to the next day where available. Select a restaurant or hotel, choose its booking status, then set local times and add directly. Booking details are optional.
 
 Selecting a Google suggestion makes an additional Place Details request for the IANA time zone, which can incur charges. Manually typed locations and unavailable lookups use the Trip zone. Imported flights use each airport’s own zone. No time zone selection is required.
+
+## Itinerary timeline
+
+Each flight has one card on departure day. The timeline marks both local times. Overnight arrivals and arrivals separated by an intervening event get a compact arrival marker that opens the same booking. Each hotel stay produces Check-in and Check-out cards. Both cards open the same Trip Track and private booking details. Editing or deleting either updates the whole booking. Other plans appear once. The day view sorts timed cards by actual instant, breaking ties by creation time. Anytime entries follow. Booking status filters apply to both endpoints. No migration is needed for this view.
+
+## White Liquid Glass with soft blue accents and optional weather
+
+PR #9 uses a pure white canvas, translucent relief on widgets, soft blue actions and distinct blue tones for Booked and Pending. Booking references and ticket media keep opaque backing. Reduced motion, reduced transparency, forced colors and browsers without backdrop filtering have fallbacks.
+
+Show weather requests a 16-day forecast from [Open-Meteo](https://open-meteo.com/) for each saved Trip city when the selected day is within the local forecast window. Daily lows and highs use °C. The browser sends city coordinates and time zone without cookies, referrer, trip dates, accounts or booking data. The provider receives the browser IP. Results stay in component memory while open. Switching dates reuses the forecast. Older trips and distant dates get no invented readings. The Trip has a list of destinations but no per-day city assignments, so every saved city is shown. This integration uses the free noncommercial service for private testing. Check [terms and attribution](https://open-meteo.com/en/terms) before commercial deployment.

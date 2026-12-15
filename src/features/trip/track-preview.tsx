@@ -119,7 +119,7 @@ function PrivateDetails({ path }: { path: string }) {
           href={data.link}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#202324] text-sm font-semibold text-white"
+          className="flex min-h-11 items-center justify-center gap-2 sky-action rounded-full text-sm font-semibold"
         >
           Open link <ArrowUpRight size={17} />
         </a>
@@ -129,22 +129,28 @@ function PrivateDetails({ path }: { path: string }) {
   );
 }
 export function FlightTimes({ track: t }: { track: Track }) {
+  const days = t.endDate
+    ? (Date.parse(t.endDate) - Date.parse(t.date)) / 86400000
+    : 0;
+  const short = (day: string) =>
+    new Date(day).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
   return (
     <span className="block text-sm tabular-nums wrap-anywhere">
       {t.departure} {t.time} → {t.arrival} {t.endTime}
-      {t.endDate && t.endDate !== t.date && (
-        <span className="whitespace-nowrap">
-          {" · "}
-          {new Date(t.endDate).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year:
-              t.endDate.slice(0, 4) === t.date.slice(0, 4)
-                ? undefined
-                : "numeric",
-            timeZone: "UTC",
-          })}
-        </span>
+      {days !== 0 && (
+        <>
+          <sup className="ml-1 font-medium text-accent">
+            {days > 0 ? "+" : ""}
+            {days}
+          </sup>
+          <span className="block text-xs text-muted">
+            {short(t.date)} → {short(t.endDate)}
+          </span>
+        </>
       )}
     </span>
   );
@@ -153,33 +159,45 @@ export function FlightTimes({ track: t }: { track: Track }) {
 export function TrackPreview({
   tripId,
   track: t,
+  event,
 }: {
   tripId: string;
   track: Track;
+  event?: string;
 }) {
   const path = "/api/trips/" + tripId + "/tracks/" + t.id;
   return (
     <Dialog.Root>
       <Dialog.Trigger
-        aria-label={"View " + t.title}
+        aria-label={["View", event, t.title].filter(Boolean).join(" ")}
         className="absolute inset-0 cursor-pointer rounded-2xl hover:bg-black/[.025] focus-visible:ring-2 focus-visible:ring-accent"
       />
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 grid max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-3xl bg-surface p-5 shadow-xl">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/25" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 grid max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto glass glass-sheet pop-in rounded-3xl p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="mb-1 text-xs text-muted capitalize">
-                {t.activityType && t.activityType !== "Other"
-                  ? t.activityType
-                  : t.kind}{" "}
+                {event ||
+                  (t.activityType && t.activityType !== "Other"
+                    ? t.activityType
+                    : t.kind)}{" "}
                 · {t.status}
               </p>
               <Dialog.Title className="text-xl font-semibold wrap-anywhere">
                 {t.title}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted">
-                {t.kind === "flight" && t.endTime ? (
+                {t.kind === "hotel" ? (
+                  <>
+                    <span className="block">
+                      Check-in · {t.date} {t.time || "Anytime"}
+                    </span>
+                    <span className="block">
+                      Check-out · {t.endDate} {t.endTime || "Anytime"}
+                    </span>
+                  </>
+                ) : t.kind === "flight" && t.endTime ? (
                   <>
                     {t.date} · Local times
                     <FlightTimes track={t} />
@@ -198,7 +216,7 @@ export function TrackPreview({
             </div>
             <Dialog.Close
               aria-label="Close"
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-canvas"
+              className="grid size-11 shrink-0 place-items-center glass rounded-full"
             >
               <X size={18} />
             </Dialog.Close>
@@ -219,7 +237,9 @@ export function TrackPreview({
               {t.location} ↗
             </a>
           )}
-          <PrivateDetails key={path} path={path} />
+          <div className="grid min-w-0 gap-3 rounded-2xl bg-white p-3">
+            <PrivateDetails key={path} path={path} />
+          </div>
           {t.notes && (
             <p className="text-sm whitespace-pre-wrap wrap-anywhere">
               {t.notes}

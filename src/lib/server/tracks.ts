@@ -10,7 +10,9 @@ import { validBooking, readBooking, writeBooking } from "./booking";
 import { database } from "./database";
 import { result } from "./auth";
 
-export const trackJSON = `json_build_object('id',x.id,'version',x.version,'title',x.title,'date',x.local_date,'kind',x.kind,'status',x.status,
+export const trackJSON = `json_build_object(
+'startEpoch',extract(epoch from x.starts_at),'endEpoch',extract(epoch from x.ends_at),'createdEpoch',extract(epoch from x.created_at),
+'id',x.id,'version',x.version,'title',x.title,'date',x.local_date,'kind',x.kind,'status',x.status,
 'activityType',coalesce(x.activity_type,''),'placeId',coalesce(x.google_place_id,''),'location',coalesce(x.location,''),'time',coalesce(to_char(x.starts_at at time zone x.time_zone,'HH24:MI'),''),
 'timeZone',x.time_zone,'endDate',coalesce(x.end_date::text,''),'endTime',coalesce(to_char(x.ends_at at time zone coalesce(x.end_time_zone,x.time_zone),'HH24:MI'),''),
 'endTimeZone',coalesce(x.end_time_zone,''),'notes',coalesce(x.notes,''),'bring',coalesce(x.bring,''),

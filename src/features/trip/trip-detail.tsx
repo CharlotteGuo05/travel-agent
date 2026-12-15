@@ -83,7 +83,7 @@ export function TripDetail({
         onClick={(e) => {
           if (busy) e.preventDefault();
         }}
-        className="absolute left-0 top-0 grid size-10 place-items-center rounded-full bg-canvas"
+        className="glass absolute left-3 top-3 z-10 grid size-11 place-items-center rounded-full"
       >
         <ChevronLeft size={18} />
       </Link>
@@ -131,11 +131,11 @@ function Menu({ trip, back }: { trip: Trip; back: string }) {
     <details className="relative z-20 text-sm">
       <summary
         aria-label="Trip options"
-        className="grid size-10 cursor-pointer place-items-center rounded-full bg-canvas"
+        className="glass grid size-11 cursor-pointer place-items-center rounded-full"
       >
         <EllipsisVertical size={17} />
       </summary>
-      <div className="absolute right-0 mt-2 grid w-64 gap-2 rounded-2xl bg-surface p-3 shadow-card">
+      <div className="glass pop-in absolute right-0 mt-2 grid w-64 gap-2 rounded-3xl p-4 [&>*]:min-h-11">
         <Button
           variant="secondary"
           onClick={async () => {
