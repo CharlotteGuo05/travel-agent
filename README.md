@@ -1,6 +1,6 @@
 # Travel Agent
 
-A mobile-first web app for planning trips with friends. Trip opens an empty list. Sign in through Me with a real local account. Creating and loading Trips will follow separately.
+A mobile-first web app for planning trips with friends. Create a Trip, choose a cover and browse your upcoming and past Trips. Sign in through Me with a real local account.
 
 ## Run locally
 
@@ -27,7 +27,7 @@ Open [localhost:3000](http://localhost:3000) and choose **Me → Create UserID**
 - The first run generates a private, gitignored `.env.local`, starts PostgreSQL 17 on loopback port 54329 and applies pending migrations. Keep this file with your local database. Existing custom configurations are never overwritten. Local Docker uses the development database owner. Never reuse that connection in production.
 - `npm run db:stop` stops the container. The named volume and accounts persist. Rerun `npm run db:up` to resume. Only run this helper against your own local Docker daemon.
 - Local sign-in expects exactly `http://localhost:3000`. A different port requires changing APP_ORIGIN and restarting Next.js. Plain HTTP over a LAN is unsupported.
-- For a hosted deployment configure a trusted server-side DATABASE_URL, the exact HTTPS APP_ORIGIN and a persistent USER_ID_KEY (32 random bytes encoded as 64 hex digits). Never expose these through NEXT_PUBLIC variables. Use a separate key and database per environment. Apply both migrations before enabling auth.
+- For a hosted deployment configure a trusted server-side DATABASE_URL, the exact HTTPS APP_ORIGIN and a persistent USER_ID_KEY (32 random bytes encoded as 64 hex digits). Never expose these through NEXT_PUBLIC variables. Use a separate key and database per environment. Apply all migrations in order before starting the app.
 - The independent session cookie lasts 30 days, renewed on use. The session table stores a digest. Private UserIDs are encrypted for owner retrieval. Rate limits use shared PostgreSQL counters (10 creations and 20 login attempts per minute per source). Outside Vercel, clients share the local bucket.
 
 ## Verify a change
@@ -58,4 +58,15 @@ See [database notes](supabase/README.md) for access rules, migration boundaries 
 
 Go to [Me](http://localhost:3000/me) to edit your display name and choose initials, a travel icon or a single emoji. Changes follow your account across devices. Only the active session can update its own profile. Display names are visible to companions, so keep credentials out of them.
 
-The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Trip creation and invitations are separate features.
+The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Invitations are a separate feature.
+
+## Trip List
+
+Run `npm run db:up` after pulling changes to apply the cover, destination and draft migrations to an existing local database. No new keys are needed. Visit [Trips](http://localhost:3000/trips), choose **New Trip**, and search worldwide by city on the Trip Detail Page. Click the title, dates or cover to edit inline. Changes save automatically from the first edit, even before choosing a city. Click more for another stop. Type one emoji or letter on the cover or double-click for a photo. Both dates default to today on your device. Choose a match using the region shown. Country, coordinates and local time zone are filled automatically.
+
+- Add, remove or reorder destinations. The first stop controls countdowns, date selection and filters. Each stop stores its GeoNames ID, coordinates, country, region and selected time zone. Existing single-city Trips keep their original details.
+- The city directory comes from [GeoNames cities1000](https://download.geonames.org/export/dump/) via cities-1000-structured 1.0.1, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app filters, ranks and reformats the bundled snapshot on the server. Some small places and recent changes may be absent. No external API key is needed.
+
+- Covers accept one emoji or a JPEG, PNG or WebP under 4 MB. The server strips metadata and stores a scaled WebP (up to 800 px and 512 KiB) in PostgreSQL. Only owners and members may fetch it. No original upload is retained.
+- Day counts and filter boundaries use the destination calendar. A one-month filter from January 31 ends on the last day of February. Active Trips always remain visible. Past Trips appear under All trips.
+- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners can edit cities, dates and cover in place or confirm deletion by typing the city title. Members can leave. Copying the member link does not grant access.

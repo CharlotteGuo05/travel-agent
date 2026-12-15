@@ -1,0 +1,337 @@
+import { useEffect, useRef, useState } from "react";
+import { CalendarDays, ArrowUp, X } from "lucide-react";
+import { Hero } from "./hero";
+import { CityDropdown } from "./destinations";
+import { localDay, dayDiff, status, validDate, type Trip } from "./model";
+import type { Destination } from "./places";
+
+type Draft = Trip & { photo?: File; destinations: Destination[] };
+const fmt = (day: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
+
+function Days({
+  start,
+  end,
+  selected,
+  select,
+}: {
+  start: string;
+  end: string;
+  selected: string;
+  select: (day: string) => void;
+}) {
+  const count = dayDiff(start, end) + 1;
+  const offset = Math.max(
+    0,
+    Math.min(count - 90, dayDiff(start, selected) - 45),
+  );
+  const active = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = active.current;
+    if (el && el.parentElement)
+      el.parentElement.scrollLeft =
+        el.offsetLeft - el.parentElement.clientWidth / 2 + el.clientWidth / 2;
+  }, [selected, start, end]);
+  return (
+    <>
+      <h2 className="mt-6 text-lg font-semibold">Your Itinerary</h2>
+      <div
+        aria-label="Trip days"
+        role="group"
+        className="relative mt-5 flex gap-2 overflow-x-auto pb-2"
+      >
+        {Array.from({ length: Math.min(90, count) }, (_, i) => {
+          const day = new Date(Date.parse(start) + (offset + i) * 86400000)
+            .toISOString()
+            .slice(0, 10);
+          return (
+            <button
+              key={day}
+              ref={day === selected ? active : null}
+              aria-pressed={day === selected}
+              aria-label={fmt(day, { dateStyle: "full" })}
+              onClick={() => select(day)}
+              className="grid size-12 shrink-0 place-content-center rounded-lg bg-canvas text-sm font-semibold aria-pressed:bg-ink aria-pressed:text-white"
+            >
+              <span className="text-[10px] font-normal uppercase">
+                {fmt(day, { weekday: "short" })}
+              </span>
+              {Number(day.slice(-2))}
+            </button>
+          );
+        })}
+      </div>
+      <h3 className="mt-6 font-semibold">
+        {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
+      </h3>
+    </>
+  );
+}
+
+export function TripHeader({
+  initial,
+  date,
+  saved,
+  busy,
+  menu,
+}: {
+  initial: Trip;
+  date?: string;
+  saved: (t: Trip) => void;
+  busy: (v: boolean) => void;
+  menu: React.ReactNode;
+}) {
+  const [trip, setTrip] = useState<Draft>({
+    ...initial,
+    destinations: initial.destinations ?? [],
+  });
+  const current = useRef(trip);
+  const id = useRef(initial.id);
+  const uploaded = useRef<File | undefined>(undefined);
+  const queue = useRef(Promise.resolve());
+  const revision = useRef(0);
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [extra, setExtra] = useState(false);
+  const [choice, setChoice] = useState(date);
+  const today = localDay(trip.timeZone, new Date());
+  const { startDate: start, endDate: end, destinations: cities, owned } = trip;
+  const nights = dayDiff(start, end);
+  const selected =
+    choice && validDate(choice) && choice >= start && choice <= end
+      ? choice
+      : today < start
+        ? start
+        : today > end
+          ? end
+          : today;
+  useEffect(() => {
+    if (!pending && !problem) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pending, problem]);
+  function update(patch: Partial<Draft>) {
+    const next = { ...current.current, ...patch };
+    current.current = next;
+    setTrip(next);
+    setProblem("");
+    setPending(true);
+    busy(true);
+    const ticket = ++revision.current;
+    queue.current = queue.current.then(async () => {
+      if (ticket !== revision.current) return;
+      try {
+        const form = new FormData();
+        form.set("destinations", JSON.stringify(next.destinations));
+        form.set("timeZone", next.timeZone);
+        form.set("draft", "1");
+        if (next.city && !next.destinations.length) form.set("legacy", "1");
+        form.set("startDate", next.startDate);
+        form.set("endDate", next.endDate);
+        form.set("emoji", next.emoji);
+        if (next.photo && uploaded.current !== next.photo)
+          form.set("image", next.photo);
+        else if (next.hasImage) form.set("keepImage", "1");
+        const response = await fetch(
+          id.current ? "/api/trips/" + id.current : "/api/trips",
+          { method: id.current ? "PATCH" : "POST", body: form },
+        );
+        const data = await response.json();
+        if (!response.ok)
+          throw new Error(data.error || "Could not save changes.");
+        if (!id.current) {
+          id.current = data.id;
+          if (location.pathname === "/trips/new")
+            history.replaceState(
+              null,
+              "",
+              "/trips/" + data.id + location.search,
+            );
+        }
+        uploaded.current = next.photo;
+        saved({ ...next, id: id.current });
+      } catch (e) {
+        if (ticket === revision.current)
+          setProblem(e instanceof Error ? e.message : "Changes not saved.");
+      } finally {
+        if (ticket === revision.current) {
+          setPending(false);
+          busy(false);
+        }
+      }
+    });
+  }
+  function places(rows: Destination[]) {
+    const first = rows[0];
+    if (!first) return;
+    setExtra(false);
+    update({
+      destinations: rows,
+      city: first.city,
+      country: first.country,
+      timeZone: first.timeZone,
+    });
+  }
+  const legacy =
+    !cities.length && trip.city ? trip.city + ", " + trip.country : undefined;
+  const rows: (Destination | undefined)[] = [...cities];
+  if (!cities.length || extra) rows.push(undefined);
+  return (
+    <>
+      <header className="mb-2 flex h-10 items-center justify-end gap-3 pl-12">
+        <span role="status" className="text-xs text-muted">
+          {pending ? "Saving…" : problem ? "Not saved" : ""}
+        </span>
+        {!pending && menu}
+      </header>
+      <Hero
+        editable={owned}
+        emoji={trip.emoji}
+        image={
+          trip.photo ??
+          (trip.hasImage ? "/api/trips/" + initial.id + "/cover" : undefined)
+        }
+        change={(emoji, photo) => update({ emoji, photo, hasImage: !!photo })}
+      />
+      {problem && (
+        <p role="alert" className="my-2 text-sm text-red-800">
+          {problem}{" "}
+          <button className="underline" onClick={() => update({})}>
+            Retry
+          </button>
+        </p>
+      )}
+      <div className="mt-5 flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="sr-only">
+            {cities.map((c) => c.city).join(" → ") || trip.city || "New Trip"}
+          </h1>
+          {rows.map((city, i) => (
+            <div
+              className="flex items-center"
+              key={(city?.cityId ?? "empty") + "-" + i}
+            >
+              <div className="min-w-0 flex-1">
+                {owned ? (
+                  <CityDropdown
+                    city={city}
+                    legacy={legacy}
+                    onChange={(value) => {
+                      const changed = [...cities];
+                      changed[i] = value;
+                      places(changed);
+                    }}
+                  />
+                ) : (
+                  <p className="text-xl font-semibold">
+                    {city
+                      ? city.city + ", " + city.country
+                      : legacy || "Untitled Trip"}
+                  </p>
+                )}
+              </div>
+              {owned && i > 0 && city && (
+                <button
+                  className="p-2"
+                  aria-label={"Move city " + (i + 1) + " up"}
+                  onClick={() => {
+                    const changed = [...cities];
+                    changed.splice(i, 1);
+                    changed.splice(i - 1, 0, city);
+                    places(changed);
+                  }}
+                >
+                  <ArrowUp size={15} />
+                </button>
+              )}
+              {owned && (cities.length > 1 || (!city && extra)) && (
+                <button
+                  className="p-2"
+                  aria-label={"Remove city " + (i + 1)}
+                  onClick={() =>
+                    city
+                      ? places(cities.filter((_, j) => j !== i))
+                      : setExtra(false)
+                  }
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          ))}
+          {owned && cities.length > 0 && !extra && (
+            <button
+              className="pb-1 text-xs text-muted hover:underline"
+              onClick={() => setExtra(true)}
+            >
+              more
+            </button>
+          )}
+        </div>
+        <span className="mt-1 rounded-full bg-mint px-3 py-2 text-xs font-semibold">
+          {status(trip, today)}
+        </span>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <div className="flex items-center gap-1">
+          <CalendarDays size={14} />
+          {[start, end].map((day, i) => (
+            <label
+              key={i}
+              className="relative inline-flex min-h-9 items-center"
+            >
+              {i ? " – " : ""}
+              {fmt(day, {
+                month: "short",
+                day: "numeric",
+                year:
+                  i || start.slice(0, 4) !== end.slice(0, 4)
+                    ? "numeric"
+                    : undefined,
+              })}
+              {owned && (
+                <input
+                  aria-label={i ? "End date" : "Start date"}
+                  type="date"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  value={day}
+                  onClick={(e) => e.currentTarget.showPicker?.()}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!validDate(val)) return;
+                    setChoice(undefined);
+                    update(
+                      i
+                        ? { endDate: val, startDate: val < start ? val : start }
+                        : { startDate: val, endDate: val > end ? val : end },
+                    );
+                  }}
+                />
+              )}
+            </label>
+          ))}
+        </div>
+        <span>
+          {nights} {nights === 1 ? "night" : "nights"}
+        </span>
+        <details className="relative">
+          <summary className="flex cursor-pointer items-center gap-1">
+            <span className="rounded-full bg-orange-50 p-1 text-[10px] font-bold text-ink">
+              {trip.travelers[0]?.slice(0, 2).toUpperCase()}
+            </span>
+            {trip.travelers.length}{" "}
+            {trip.travelers.length === 1 ? "traveler" : "travelers"}
+          </summary>
+          <p className="absolute z-10 rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
+            {trip.travelers.join(", ")}
+          </p>
+        </details>
+      </div>
+      <Days start={start} end={end} selected={selected} select={setChoice} />
+    </>
+  );
+}

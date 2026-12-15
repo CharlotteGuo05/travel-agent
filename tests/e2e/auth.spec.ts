@@ -81,10 +81,7 @@ test("an account survives browser restart and logout revokes only this device", 
     await rm(dir, { recursive: true, force: true });
   }
 });
-test("rejects cross-origin writes and omits the credential from session reads", async ({
-  request,
-  baseURL,
-}) => {
+test("rejects cross-origin writes", async ({ request }) => {
   expect(
     (
       await request.post("/api/users", {
@@ -92,17 +89,6 @@ test("rejects cross-origin writes and omits the credential from session reads", 
       })
     ).status(),
   ).toBe(403);
-  expect(
-    (
-      await request.post("/api/users", { headers: { Origin: baseURL! } })
-    ).status(),
-  ).toBe(201);
-  const profile = await request.get("/api/me");
-  expect(await profile.json()).toEqual({
-    displayName: "Traveler",
-    avatar: "Initials",
-  });
-  expect(profile.headers()["cache-control"]).toContain("no-store");
 });
 
 test("updates the signed-in profile and keeps the UserID hidden on refresh", async ({
@@ -137,10 +123,12 @@ test("updates the signed-in profile and keeps the UserID hidden on refresh", asy
   await expect(page.locator("code")).toHaveText("••••••••••••");
   const client = page.context().request;
   expect((await request.post("/api/users", { headers })).status()).toBe(201);
-  expect(await (await request.get("/api/me")).json()).toEqual({
+  const profile = await request.get("/api/me");
+  expect(await profile.json()).toEqual({
     displayName: "Traveler",
     avatar: "Initials",
   });
+  expect(profile.headers()["cache-control"]).toContain("no-store");
   expect(
     (
       await client.patch("/api/me", {

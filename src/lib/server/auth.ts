@@ -1,6 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
-import { listMyTrips, publicProfile, updateProfile } from "./profile";
+import { publicProfile, updateProfile } from "./profile";
 import { database } from "./database";
 import {
   decryptID,
@@ -11,7 +11,7 @@ import {
 } from "./credentials";
 
 const lifetime = 30 * 24 * 60 * 60;
-function settings() {
+export function settings() {
   const url = new URL(process.env.APP_ORIGIN ?? "");
   const secure = url.protocol === "https:";
   if (
@@ -32,13 +32,13 @@ function settings() {
     name: secure ? "__Host-travel" : "travel_local",
   };
 }
-function result(body: object, status = 200) {
+export function result(body: object, status = 200) {
   return NextResponse.json(body, {
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
 }
-function withSession(response: NextResponse, token: string) {
+export function withSession(response: NextResponse, token: string) {
   const { name, secure } = settings();
   response.cookies.set(name, token, {
     path: "/",
@@ -49,8 +49,7 @@ function withSession(response: NextResponse, token: string) {
   });
   return response;
 }
-type Action =
-  "create" | "login" | "logout" | "current" | "reveal" | "profile" | "trips";
+type Action = "create" | "login" | "logout" | "current" | "reveal" | "profile";
 export function handler(action: Action) {
   return async (request: NextRequest) => {
     try {
@@ -74,18 +73,17 @@ export function handler(action: Action) {
           );
         return withSession(result({ signedIn: false }), "");
       }
-      if (action === "profile" || action === "trips") {
+      if (action === "profile") {
         if (!hash) return result({ error: "Signed out." }, 401);
         if (
-          action === "profile" &&
           request.headers.get("content-type")?.split(";")[0] !==
-            "application/json"
+          "application/json"
         )
           return result({ error: "Expected JSON." }, 415);
-        const data =
-          action === "trips"
-            ? await listMyTrips(hash)
-            : await updateProfile(hash, await request.json().catch(() => null));
+        const data = await updateProfile(
+          hash,
+          await request.json().catch(() => null),
+        );
         if (data === null)
           return result(
             {

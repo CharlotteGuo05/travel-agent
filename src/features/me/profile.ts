@@ -1,3 +1,4 @@
+import type { Destination } from "../trip/places";
 import emojiRegex from "emoji-regex";
 export const avatars = [
   "Initials",
@@ -32,6 +33,7 @@ export type TripSummary = {
   country: string;
   startDate: string;
   endDate: string;
+  destinations?: Destination[];
   owned: boolean;
 };
 

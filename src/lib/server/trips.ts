@@ -1,0 +1,194 @@
+import "server-only";
+import { NextRequest, NextResponse } from "next/server";
+import { resolveDestinations } from "./places";
+import sharp from "sharp";
+import { database } from "./database";
+import { settings, result, withSession } from "./auth";
+import { digest, isToken } from "./credentials";
+import { validateTrip } from "../../features/trip/model";
+
+const access = `(t.owner_id=s.user_id or exists (
+ select 1 from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id))`;
+const validSession = `s.token_hash=$1 and s.revoked_at is null and s.expires_at>now()`;
+
+async function save(request: NextRequest, hash: Buffer, id?: string) {
+  if (Number(request.headers.get("content-length")) > 4 * 1024 * 1024)
+    return result({ error: "Use a photo smaller than 4 MB." }, 413);
+  const form = await request.formData().catch(() => null);
+  if (!form) return result({ error: "Expected form data." }, 400);
+  const field = (name: string) => String(form.get(name) ?? "").trim();
+  let submitted: unknown;
+  try {
+    submitted = JSON.parse(field("destinations"));
+  } catch {
+    return result({ error: "Select a destination." }, 422);
+  }
+  const blank =
+    Array.isArray(submitted) && !submitted.length && field("draft") === "1";
+  const destinations = blank ? [] : resolveDestinations(submitted);
+  if (!destinations)
+    return result({ error: "Select a city for each stop." }, 422);
+  const input = {
+    ...(destinations[0] ?? {
+      city: "",
+      country: "",
+      timeZone: field("timeZone"),
+    }),
+    startDate: field("startDate"),
+    endDate: field("endDate"),
+    emoji: field("emoji"),
+  };
+  const error = validateTrip(
+    blank ? { ...input, city: "Draft", country: "Draft" } : input,
+  );
+  if (error) return result({ error }, 422);
+  const file = form.get("image");
+  let image: Buffer | null = null;
+  if (file instanceof File && file.size) {
+    if (input.emoji || file.size >= 4000000)
+      return result({ error: "Choose one cover under 4 MB." }, 422);
+    try {
+      const source = sharp(Buffer.from(await file.arrayBuffer()), {
+        limitInputPixels: 25000000,
+      });
+      const { format } = await source.metadata();
+      if (!["jpeg", "png", "webp"].includes(format)) throw new Error();
+      image = await source
+        .rotate()
+        .resize({
+          width: 800,
+          height: 800,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 78 })
+        .toBuffer();
+      if (image.length > 524288) throw new Error();
+    } catch {
+      return result(
+        { error: "Choose a smaller JPEG, PNG or WebP photo." },
+        422,
+      );
+    }
+  }
+  if (id) {
+    const { rows } = await database().query(
+      `select x.title from travel.trip_tracks x join travel.trips t on x.trip_id=t.id join travel.sessions s on ${validSession}
+where t.id=$2 and t.owner_id=s.user_id and x.local_date not between $3::date and $4::date order by x.local_date`,
+      [hash, id, input.startDate, input.endDate],
+    );
+    if (rows.length)
+      return result(
+        {
+          error: "Outside these dates: " + rows.map((r) => r.title).join(", "),
+        },
+        409,
+      );
+  }
+  const {
+    rows: [trip],
+  } = await database().query(
+    id
+      ? `update travel.trips t set city=case when $12 then t.city else $2 end,country=case when $12 then t.country else $3 end,start_date=$4,end_date=$5,time_zone=case when $12 then t.time_zone else $6 end,cover_emoji=$7,
+cover_image=case when $11::boolean then t.cover_image else $8::bytea end,destinations=$9::jsonb
+from travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$10 returning t.id`
+      : `insert into travel.trips (owner_id,city,country,start_date,end_date,time_zone,cover_emoji,cover_image,destinations)
+ select s.user_id,$2,$3,$4,$5,$6,$7,$8,$9::jsonb from travel.sessions s where ${validSession}
+ returning id`,
+    [
+      hash,
+      input.city || null,
+      input.country || null,
+      input.startDate,
+      input.endDate,
+      input.timeZone,
+      input.emoji || null,
+      image,
+      JSON.stringify(destinations),
+      ...(id
+        ? [
+            id,
+            field("keepImage") === "1" && !input.emoji && !image,
+            blank && field("legacy") === "1",
+          ]
+        : []),
+    ],
+  );
+  if (id && !trip) return result({ error: "Trip unavailable." }, 404);
+  return trip
+    ? result(trip, id ? 200 : 201)
+    : result({ error: "Signed out." }, 401);
+}
+
+export async function tripRequest(
+  request: NextRequest,
+  id?: string,
+  cover = false,
+) {
+  try {
+    if (
+      !request.cookies.has("__Host-travel") &&
+      !request.cookies.has("travel_local")
+    )
+      return result({ error: "Signed out." }, 401);
+    const { origin, name } = settings();
+    if (request.method !== "GET" && request.headers.get("origin") !== origin)
+      return result({ error: "Unexpected request origin." }, 403);
+    const token = request.cookies.get(name)?.value;
+    if (!isToken(token)) return result({ error: "Signed out." }, 401);
+    const hash = digest(token);
+    if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
+      return result({ error: "Trip unavailable." }, 404);
+    if (cover) {
+      const {
+        rows: [row],
+      } = await database().query(
+        `select t.cover_image from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and ${access}`,
+        [hash, id],
+      );
+      return row?.cover_image
+        ? new NextResponse(row.cover_image, {
+            headers: {
+              "Content-Type": "image/webp",
+              "Cache-Control": "private, no-store",
+              "X-Content-Type-Options": "nosniff",
+            },
+          })
+        : result({ error: "Cover unavailable." }, 404);
+    }
+    const session = await database().query(
+      `update travel.sessions s set expires_at=now()+interval '30 days' where ${validSession}`,
+      [hash],
+    );
+    if (!session.rowCount) return result({ error: "Signed out." }, 401);
+    if (request.method === "POST" || request.method === "PATCH")
+      return await save(request, hash, id);
+    if (id && request.method === "DELETE") {
+      const body = await request.json().catch(() => null);
+      const removed = await database().query(
+        body?.leave === true
+          ? `delete from travel.trip_members m using travel.sessions s, travel.trips t where ${validSession} and m.user_id=s.user_id and m.trip_id=$2 and t.id=m.trip_id and t.owner_id<>s.user_id`
+          : `delete from travel.trips t using travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$2 and coalesce((select string_agg(d->>'city',' → ' order by n) from jsonb_array_elements(t.destinations) with ordinality as cities(d,n)),t.city,'Untitled Trip')=$3`,
+        body?.leave === true ? [hash, id] : [hash, id, body?.name],
+      );
+      return removed.rowCount
+        ? result({ ok: true })
+        : result({ error: "Trip unavailable or name changed." }, 404);
+    }
+    const { rows } = await database().query(
+      `select t.id,coalesce(t.city,'') as city,coalesce(t.country,'') as country,t.destinations,t.start_date::text as "startDate",t.end_date::text as "endDate",
+ t.time_zone as "timeZone",coalesce(t.cover_emoji,'') as emoji,t.cover_image is not null as "hasImage",
+ t.owner_id=s.user_id as owned,
+ array_prepend(owner.display_name,array(
+   select u.display_name from travel.trip_members m join travel.users u on u.id=m.user_id
+   where m.trip_id=t.id and u.id<>t.owner_id order by u.display_name)) as travelers
+ from travel.trips t join travel.users owner on owner.id=t.owner_id join travel.sessions s on ${validSession}
+ where ${access} and ($2::uuid is null or t.id=$2) order by t.start_date,t.id`,
+      [hash, id ?? null],
+    );
+    if (id && !rows.length) return result({ error: "Trip unavailable." }, 404);
+    return withSession(result(id ? rows[0] : { trips: rows }), token);
+  } catch {
+    return result({ error: "Trips are unavailable. Please try again." }, 503);
+  }
+}

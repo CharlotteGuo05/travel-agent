@@ -1,2 +1,1 @@
-import { handler } from "@/lib/server/auth";
-export const GET = handler("trips");
+export { GET } from "../../trips/route";
