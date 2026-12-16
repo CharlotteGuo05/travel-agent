@@ -516,6 +516,25 @@ test("one-click Editor invites, comment permissions, access changes and conflict
       notes: "Private notes",
       bring: "Private bag",
       booking: {
+        files: [
+          {
+            name: "large.pdf",
+            data:
+              "data:application/pdf;base64," +
+              Buffer.from("%PDF-1.4" + "x".repeat(3_200_000)).toString(
+                "base64",
+              ),
+          },
+          ...Array.from({ length: 18 }, (_, i) => ({
+            name: i + ".pdf",
+            data: "data:application/pdf;base64,JVBERi0xLjQ=",
+          })),
+          {
+            name: "last.png",
+            kind: "photo",
+            data: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+          },
+        ],
         confirmation: "TICKET123",
         shareConfirmation: true,
         link: "https://example.org/private",
@@ -529,6 +548,11 @@ test("one-click Editor invites, comment permissions, access changes and conflict
     expect(created.status()).toBe(201);
     const { item } = await created.json();
     const track = base + "/tracks/" + item.id;
+    const savedFiles = (await (await client.get(track + "?preview=1")).json())
+      .files;
+    expect(savedFiles).toHaveLength(20);
+    expect(savedFiles[0].data.length).toBeGreaterThan(4_100_000);
+    expect(savedFiles[19].name).toBe("last.png");
     await page.goto("/trips/" + id);
     await page.getByLabel("Trip options").click();
     await expect(page.getByText("Copy member link")).toHaveCount(0);

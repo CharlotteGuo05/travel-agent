@@ -1,5 +1,12 @@
 import { Paperclip, LockKeyhole } from "lucide-react";
-import { filesOf, isMailHost, type Booking, type BookingFile } from "./booking";
+import {
+  withinBookingLimits,
+  fileLimitLabel,
+  filesOf,
+  isMailHost,
+  type Booking,
+  type BookingFile,
+} from "./booking";
 
 function Visibility({
   label,
@@ -73,8 +80,10 @@ export function BookingFields({
       0,
     );
     if (
-      files.length + items.length > 8 ||
-      size + items.reduce((n, f) => n + f.size, 0) > 3000000 ||
+      !withinBookingLimits(
+        files.length + items.length,
+        size + items.reduce((n, f) => n + f.size, 0),
+      ) ||
       items.some(
         (f) =>
           !f.size ||
@@ -86,9 +95,7 @@ export function BookingFields({
           ].includes(f.type),
       )
     )
-      return setMessage(
-        "Choose up to 8 PDFs, JPEGs, PNGs or WebPs, 3 MB total.",
-      );
+      return setMessage("Choose PDFs, JPEGs, PNGs or WebPs. " + fileLimitLabel);
     setMessage("");
     setSaving(true);
     try {
@@ -184,7 +191,7 @@ export function BookingFields({
         />
       </label>
       <p className="text-xs text-muted">
-        Up to 8 files · 3 MB total. Only photos appear in the cover gallery.
+        {fileLimitLabel} Only photos appear in the cover gallery.
       </p>
       {files.map((file, i) => (
         <div

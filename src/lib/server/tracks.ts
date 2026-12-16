@@ -5,6 +5,7 @@ import {
   validateTrack,
   type Fields,
 } from "../../features/trip/track";
+import { fileLimitLabel } from "../../features/trip/booking";
 import { validDate } from "../../features/trip/model";
 import { validBooking, readBooking, writeBooking } from "./booking";
 import { galleryIndex } from "./gallery";
@@ -122,8 +123,7 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     if (data.booking !== undefined && !validBooking(data.booking))
       return result(
         {
-          error:
-            "Check your links and files. Use up to 8 PDFs or images, 3 MB total.",
+          error: "Check your links and files. " + fileLimitLabel,
         },
         422,
       );

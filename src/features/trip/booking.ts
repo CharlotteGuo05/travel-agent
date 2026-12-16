@@ -1,3 +1,10 @@
+export const maxBookingFiles = 20;
+export const maxBookingBytes = 25_000_000;
+export const fileLimitLabel = `Up to ${maxBookingFiles} files · ${maxBookingBytes / 1_000_000} MB total.`;
+export function withinBookingLimits(count: number, bytes: number) {
+  return count <= maxBookingFiles && bytes <= maxBookingBytes;
+}
+
 export type BookingFile = {
   name: string;
   data: string;

@@ -9,6 +9,8 @@ import type { PoolClient } from "pg";
 import { settings } from "./auth";
 import {
   filesOf,
+  maxBookingBytes,
+  withinBookingLimits,
   isMailHost,
   linkError,
   sharedFields,
@@ -32,14 +34,17 @@ export function validBooking(value: Booking) {
   )
     return false;
   const files = filesOf(value);
-  return (
-    files.length <= 8 &&
-    files.every(validFile) &&
-    files.reduce(
-      (n, f) => n + Buffer.byteLength(f.data.split(",")[1], "base64"),
-      0,
-    ) <= 3000000
-  );
+  if (!withinBookingLimits(files.length, 0)) return false;
+  let total = 0;
+  for (const file of files) {
+    if (!validFile(file)) return false;
+    total += Buffer.byteLength(
+      file.data.slice(file.data.indexOf(",") + 1),
+      "base64",
+    );
+    if (total > maxBookingBytes) return false;
+  }
+  return true;
 }
 function validFile(file: BookingFile) {
   if (
@@ -50,11 +55,11 @@ function validFile(file: BookingFile) {
     typeof file.name !== "string" ||
     file.name.length > 255 ||
     typeof file.data !== "string" ||
-    file.data.length > 4000100
+    file.data.length > 4 * Math.ceil(maxBookingBytes / 3) + 100
   )
     return false;
   const match =
-    /^data:(application\/pdf|image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(
+    /^data:(application\/pdf|image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(
       file.data,
     );
   if (
@@ -64,7 +69,7 @@ function validFile(file: BookingFile) {
   )
     return false;
   const bytes = Buffer.from(match[2], "base64");
-  if (bytes.length > 3000000) return false;
+  if (bytes.length > maxBookingBytes) return false;
   const head = bytes.subarray(0, 12).toString("hex");
   return match[1] === "application/pdf"
     ? head.startsWith("255044462d")
