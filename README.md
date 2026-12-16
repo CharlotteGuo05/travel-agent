@@ -58,7 +58,7 @@ See [database notes](supabase/README.md) for access rules, migration boundaries 
 
 Go to [Me](http://localhost:3000/me) to edit your display name and choose initials, a travel icon or a single emoji. Changes follow your account across devices. Only the active session can update its own profile. Display names are visible to companions, so keep credentials out of them.
 
-The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Invitations are a separate feature.
+The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately.
 
 ## Trip List
 
@@ -69,13 +69,13 @@ Run `npm run db:up` after pulling changes to apply the cover, destination, draft
 
 - Covers accept one emoji or a JPEG, PNG or WebP under 4 MB. The server strips metadata and stores a scaled WebP (up to 800 px and 512 KiB) in PostgreSQL. Only owners and members may fetch it. No original upload is retained.
 - Day counts and filter boundaries use the destination calendar. A one-month filter from January 31 ends on the last day of February. Active Trips always remain visible. Past Trips appear under All trips.
-- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners can edit cities, dates and cover in place or delete a Trip immediately from the menu. Members can leave. Copying the member link does not grant access.
+- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners and Editors can edit cities, dates and cover in place. Only owners can delete a Trip. Members can leave.
 
 ## Trip Detail Page
 
 Click a day to update the selected date in the URL. Reload or copy the member link to open that day. Invalid dates fall back to the closest Trip day to today at the first destination. The header autosaves in place. Date edits must include both dates of every Trip Track.
 
-Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Members can comment and reply. Authors, editors and owners can toggle the status pill between Unresolved and Resolved. Replies stay with the comment. No Trip Track changes are involved.
+Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Members can comment and reply. Authors, editors and owners can toggle the status pill between Unresolved and Resolved. Authors and the Trip owner can delete comments and individual replies immediately. Deleting a thread also removes its replies. No Trip Track changes are involved.
 
 The gallery reads ordinary photos from existing Trip Track attachments, sorted by itinerary order. An attachment with only_me visibility is available only to its uploader while they still have access to the Trip. The server checks membership again for each image. Cover uploads continue to use the local database without extra configuration.
 
@@ -121,7 +121,5 @@ Show weather requests a 16-day forecast from [Open-Meteo](https://open-meteo.com
 
 Run `npm run db:up` to apply `20261215000800_trip_access.sql` before starting the app. The migration adds random management handles for links, invitations and memberships. Keep APP_ORIGIN aligned with the deployment origin.
 
-- **Trip options → Share → Create view link** shows the public preview. Check titles and locations before copying. Anyone with the URL can view current dates, locations and itinerary times until revoked. The public query excludes people, comments, notes, packing lists, images and booking details even if signed in. Open my trip checks membership separately.
-- **Create invite link** issues a one-use Viewer or Editor invitation. Send it privately. Recipients sign in or create an account and tap Join Trip. Signing in alone does not consume the invitation. A Viewer can comment and read explicitly shared items. Editors can also change Trip Tracks. Only the owner manages access and Trip details.
-- Copy each URL immediately. Only token digests are stored. Revoke active links under Share. Revoking a view link does not remove members. Change roles or remove travelers under Trip members. Existing members can leave from Trip options. Removing access blocks subsequent requests, but cannot erase copies already viewed or downloaded.
-- Treat both link types as secrets. Redact URL paths in hosting logs and analytics. No invitation email is sent.
+- **Trip options → Share** copies one single-use Editor invitation. If clipboard access fails, select and copy the displayed URL. Send it privately. Recipients sign in or create an account and tap Join Trip. They can edit Trip details and Trip Tracks, comment and see explicitly shared bookings.
+- **Trip options → Members** lets the owner revoke unused invitations, remove members or change existing roles. Viewers can read shared bookings and comment. Only token digests are stored. Redact invitation paths from hosting logs and analytics.

@@ -13,30 +13,6 @@ const unavailable = () =>
 const roleOK = (v: unknown) => v === "viewer" || v === "editor";
 const city = `coalesce(nullif((select string_agg(stop->>'city',' → ' order by n) from jsonb_array_elements(t.destinations) with ordinality as d(stop,n)),''),t.city,'Untitled Trip')`;
 
-// Separate allowlist. Never select the member Track JSON, even for a signed-in owner.
-export async function publicTrip(token: string) {
-  if (!isToken(token)) return expired();
-  try {
-    const {
-      rows: [trip],
-    } = await database().query(
-      `select t.id,${city} as city,t.start_date::text as "startDate",t.end_date::text as "endDate",t.time_zone as "timeZone",
- coalesce((select json_agg(json_build_object(
- 'date',x.local_date,'endDate',x.end_date,'title',x.title,'kind',x.kind,
- 'location',x.location,'departure',x.departure_airport,'arrival',x.arrival_airport,
- 'time',to_char(x.starts_at at time zone x.time_zone,'HH24:MI'),
- 'endTime',to_char(x.ends_at at time zone coalesce(x.end_time_zone,x.time_zone),'HH24:MI'),
- 'startEpoch',extract(epoch from x.starts_at),'endEpoch',extract(epoch from x.ends_at))
- order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks
- from travel.share_links l join travel.trips t on t.id=l.trip_id where l.token_hash=$1 and l.revoked_at is null`,
-      [digest(token)],
-    );
-    return trip ? result(trip) : expired();
-  } catch {
-    return unavailable();
-  }
-}
-
 async function authenticated(
   request: NextRequest,
   action: (db: PoolClient, user: string) => Promise<ReturnType<typeof result>>,
@@ -72,7 +48,7 @@ async function authenticated(
   }
 }
 
-type Section = "members" | "shares" | "invitations";
+type Section = "members" | "invitations";
 export function manage(section: Section) {
   return async (
     request: NextRequest,
@@ -93,35 +69,25 @@ export function manage(section: Section) {
           [tripId],
         );
         const links = await db.query(
-          `select handle,created_at as created,'view' as role from travel.share_links where trip_id=$1 and revoked_at is null union all select handle,created_at as created,role from travel.invitations where trip_id=$1 and revoked_at is null and used_at is null order by created desc`,
+          `select handle,created_at as created,role from travel.invitations where trip_id=$1 and revoked_at is null and used_at is null order by created desc`,
           [tripId],
         );
         return result({ members: members.rows, links: links.rows });
       }
-      const role = (await request.json().catch(() => null))?.role;
-      if (request.method === "POST" && section !== "members") {
+      if (request.method === "POST" && section === "invitations") {
         const token = issueToken();
-        const view = section === "shares";
-        if (!view && !roleOK(role)) return invalid();
         const {
           rows: [link],
-        } = view
-          ? await db.query(
-              "insert into travel.share_links(trip_id,token_hash) values ($1,$2) returning handle",
-              [tripId, digest(token)],
-            )
-          : await db.query(
-              "insert into travel.invitations(trip_id,token_hash,role) values ($1,$2,$3) returning handle",
-              [tripId, digest(token), role],
-            );
-        return result(
-          { handle: link.handle, path: (view ? "/share/" : "/join/") + token },
-          201,
+        } = await db.query(
+          "insert into travel.invitations(trip_id,token_hash,role) values ($1,$2,'editor') returning handle",
+          [tripId, digest(token)],
         );
+        return result({ handle: link.handle, path: "/join/" + token }, 201);
       }
       if (!handle) return invalid();
       const args = [tripId, handle];
       if (request.method === "PATCH") {
+        const role = (await request.json().catch(() => null))?.role;
         if (section !== "members" || !roleOK(role)) return invalid();
         const changed = await db.query(
           "update travel.trip_members set role=$3 where trip_id=$1 and handle=$2 and user_id<>$4",
@@ -137,9 +103,7 @@ export function manage(section: Section) {
               [...args, user],
             )
           : await db.query(
-              section === "shares"
-                ? "update travel.share_links set revoked_at=now() where trip_id=$1 and handle=$2 and revoked_at is null"
-                : "update travel.invitations set revoked_at=now() where trip_id=$1 and handle=$2 and revoked_at is null and used_at is null",
+              "update travel.invitations set revoked_at=now() where trip_id=$1 and handle=$2 and revoked_at is null and used_at is null",
               args,
             );
       return removed.rowCount ? result({ ok: true }) : expired();

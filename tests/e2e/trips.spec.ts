@@ -120,6 +120,9 @@ test("create from guest, persist, open day one, filter and protect cover", async
   await panel.getByLabel("Reply", { exact: true }).fill("Before lunch");
   await panel.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(panel.getByText("Before lunch")).toBeVisible();
+  await panel.getByRole("button", { name: "Delete reply" }).click();
+  await expect(panel.getByText("Before lunch")).toHaveCount(0);
+  await expect(panel.getByText("0 replies", { exact: false })).toBeVisible();
   await panel
     .getByRole("article")
     .getByRole("button", { name: "Unresolved", exact: true })
@@ -138,10 +141,14 @@ test("create from guest, persist, open day one, filter and protect cover", async
       .getByRole("article")
       .getByRole("button", { name: "Unresolved", exact: true }),
   ).toBeVisible();
+  await panel
+    .getByRole("button", { name: "Delete comment", exact: true })
+    .click();
+  await expect(panel.getByText("No unresolved comments.")).toBeVisible();
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(days.last()).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("button", { name: "Comments, 1 unresolved" }),
+    page.getByRole("button", { name: "Comments", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("1 night", { exact: true })).toBeVisible();
   await expect(

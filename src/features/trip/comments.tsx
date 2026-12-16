@@ -1,12 +1,17 @@
 import { useState, useSyncExternalStore } from "react";
-import { MessageCircle, Check, X } from "lucide-react";
+import { MessageCircle, Check, X, Trash2 } from "lucide-react";
 import { BottomSheet } from "../../components/ui/sheet";
 import { Button } from "../../components/ui/primitives";
 import type { Trip } from "./model";
 
-type Note = { author: string; body: string; created: string };
-type Thread = Note & {
+type Note = {
   id: string;
+  deletable: boolean;
+  author: string;
+  body: string;
+  created: string;
+};
+type Thread = Note & {
   resolution: null | "added" | "resolved";
   resolved: string;
   resolver: string;
@@ -51,7 +56,7 @@ export function Comments({ trip }: { trip: Trip }) {
     ? board.threads.filter((t) => !t.resolution).length
     : trip.openCount;
   const threads = board?.threads.filter((t) => !!t.resolution === resolved);
-  async function refresh(action?: string, thread?: string) {
+  async function refresh(action?: string, thread?: string, reply?: string) {
     if (busy) return;
     setError("");
     setBusy(true);
@@ -61,10 +66,20 @@ export function Comments({ trip }: { trip: Trip }) {
         const r = await fetch(path, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, thread, body: drafts[key] }),
+          body: JSON.stringify({
+            action,
+            thread,
+            reply,
+            body:
+              action === "note" || action === "reply" ? drafts[key] : undefined,
+          }),
         });
         if (!r.ok) setError((await r.json()).error);
-        else {
+        else if (
+          action === "note" ||
+          action === "reply" ||
+          action === "delete"
+        ) {
           setDrafts((old) => ({ ...old, [key]: "" }));
         }
       }
@@ -79,6 +94,31 @@ export function Comments({ trip }: { trip: Trip }) {
     } finally {
       setBusy(false);
     }
+  }
+  function removeButton(note: Note, thread?: string, hasReplies = false) {
+    const label = thread
+      ? "Delete reply"
+      : hasReplies
+        ? "Delete comment and replies"
+        : "Delete comment";
+    return (
+      note.deletable && (
+        <button
+          type="button"
+          aria-label={label}
+          title={label}
+          disabled={busy}
+          className="glass-pill grid size-11 shrink-0 place-items-center rounded-full text-muted hover:text-red-800"
+          onClick={() =>
+            thread
+              ? refresh("deleteReply", thread, note.id)
+              : refresh("delete", note.id)
+          }
+        >
+          <Trash2 size={16} />
+        </button>
+      )
+    );
   }
   function composer(key: string) {
     const value = drafts[key] ?? "";
@@ -179,6 +219,7 @@ export function Comments({ trip }: { trip: Trip }) {
                   {resolved && <Check size={14} />}
                   {resolved ? "Resolved" : "Unresolved"}
                 </button>
+                {removeButton(t, undefined, t.replies.length > 0)}
               </div>
               <Message note={t} />
               <details className="mt-3">
@@ -188,8 +229,14 @@ export function Comments({ trip }: { trip: Trip }) {
                   {!resolved ? " · Reply" : ""}
                 </summary>
                 <div className="grid gap-3 border-l-2 border-mint pl-3">
-                  {t.replies.map((reply, i) => (
-                    <Message note={reply} key={i} />
+                  {t.replies.map((reply) => (
+                    <div
+                      key={reply.id}
+                      className="flex items-start justify-between gap-2"
+                    >
+                      <Message note={reply} />
+                      {removeButton(reply, t.id)}
+                    </div>
                   ))}
                   {!resolved && composer(t.id)}
                 </div>

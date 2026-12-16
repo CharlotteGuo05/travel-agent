@@ -142,26 +142,6 @@ function Menu({ trip, back }: { trip: Trip; back: string }) {
         )}
         <Button
           variant="secondary"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                location.origin +
-                  "/trips/" +
-                  trip.id +
-                  "?date=" +
-                  (new URL(location.href).searchParams.get("date") ??
-                    trip.startDate),
-              );
-              setMessage("Link copied. Only existing members can open it.");
-            } catch {
-              setMessage("Copy the link from the address bar.");
-            }
-          }}
-        >
-          Copy member link
-        </Button>
-        <Button
-          variant="secondary"
           className="text-red-800"
           disabled={removing}
           onClick={remove}

@@ -473,7 +473,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   expect((await (await client.get(endpoint)).json()).tracks).toHaveLength(3);
 });
 
-test("public preview, one-use membership, access changes and conflict protection", async ({
+test("one-click Editor invites, comment permissions, access changes and conflict protection", async ({
   page,
   browser,
   request,
@@ -531,40 +531,26 @@ test("public preview, one-use membership, access changes and conflict protection
     const track = base + "/tracks/" + item.id;
     await page.goto("/trips/" + id);
     await page.getByLabel("Trip options").click();
+    await expect(page.getByText("Copy member link")).toHaveCount(0);
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
     await page.getByRole("button", { name: "Share", exact: true }).click();
-    const panel = page.getByRole("dialog");
-    await panel.getByRole("button", { name: "Create view link" }).click();
-    await expect(panel.getByText("Museum", { exact: true })).toBeVisible();
-    const url = await panel.getByLabel("Share URL").inputValue();
-    const path = new URL(url).pathname;
-    const api = "/api" + path;
-    for (const context of [request, client]) {
-      const r = await context.get(api);
-      expect(r.headers()["cache-control"]).toContain("no-store");
-      const body = await r.text();
-      expect(body).toContain("Museum");
-      expect(body).not.toMatch(
-        /notes|bring|TICKET123|SECRET12345|example.org|travelers|booking|openCount|owner_id|user_id|status/i,
-      );
-    }
-    await guest.goto(url);
-    await expect(guest.getByText("Museum", { exact: true })).toBeVisible();
-    await expect(guest.getByRole("button", { name: "Comments" })).toHaveCount(
-      0,
+    const input = page.getByLabel("Invite link", { exact: true });
+    await expect(input).toBeVisible();
+    const join = { path: new URL(await input.inputValue()).pathname };
+    expect(join.path).toMatch(/^\/join\//);
+    const api = "/api" + join.path;
+    const preview = await request.get(api);
+    expect(preview.headers()["cache-control"]).toContain("no-store");
+    expect((await preview.json()).role).toBe("editor");
+    expect(await preview.text()).not.toMatch(/Museum|TICKET123|SECRET12345/);
+    expect((await client.post(base + "/shares", { headers })).status()).toBe(
+      404,
     );
     const links = base + "/members";
     const list = async () => (await client.get(links)).json();
-    const active = await list();
-    expect(
-      (
-        await client.delete(base + "/shares/" + active.links[0].handle, {
-          headers,
-        })
-      ).ok(),
-    ).toBeTruthy();
-    await guest.reload();
-    await expect(guest.getByText("Link expired.")).toBeVisible();
-    expect((await request.get(api)).status()).toBe(404);
+    expect((await list()).links).toHaveLength(1);
     const invite = async () =>
       (
         await client.post(base + "/invitations", {
@@ -579,7 +565,7 @@ test("public preview, one-use membership, access changes and conflict protection
         headers,
         data: { token: path.split("/").pop() },
       });
-    const join = await invite();
+    expect((await request.get("/api" + revoked.path)).status()).toBe(404);
     await guest.goto(join.path);
     await guest.getByLabel("UserID", { exact: true }).fill(friend.userId);
     await guest.getByRole("button", { name: "Sign in" }).click();
@@ -591,12 +577,9 @@ test("public preview, one-use membership, access changes and conflict protection
     await expect(guest).toHaveURL(new RegExp("/trips/" + id));
     const viewer = guest.request;
     expect((await viewer.get(links)).status()).toBe(403);
-    expect((await viewer.post(base + "/shares", { headers })).status()).toBe(
-      403,
-    );
-    expect((await viewer.patch(track, { headers, data: item })).status()).toBe(
-      403,
-    );
+    expect(
+      (await viewer.post(base + "/invitations", { headers })).status(),
+    ).toBe(403);
     const booking = await (await viewer.get(track + "?preview=1")).json();
     expect(booking.gmailRestricted).toBe(true);
     expect(booking.sharedBookings[0].confirmation).toBe("TICKET123");
@@ -604,9 +587,53 @@ test("public preview, one-use membership, access changes and conflict protection
     const members = await list();
     expect(JSON.stringify(members)).not.toContain(friend.id);
     const member = links + "/" + members.members[0].handle;
+    expect(members.members[0].role).toBe("editor");
+    const discussion = base + "/discussion";
+    const post = async (who: typeof client, data: Record<string, string>) =>
+      who.post(discussion, { headers, data });
     expect(
-      (await client.patch(member, { headers, data: { role: "editor" } })).ok(),
-    ).toBeTruthy();
+      (await post(client, { action: "note", body: "Meeting point?" })).status(),
+    ).toBe(201);
+    const thread = async () =>
+      (await (await viewer.get(discussion)).json()).threads[0];
+    const root = await thread();
+    expect(root.deletable).toBe(false);
+    expect(
+      (await post(viewer, { action: "delete", thread: root.id })).ok(),
+    ).toBe(false);
+    expect(
+      (
+        await post(viewer, { action: "reply", thread: root.id, body: "Lobby" })
+      ).status(),
+    ).toBe(201);
+    const reply = (await thread()).replies[0];
+    expect(
+      (
+        await post(viewer, {
+          action: "deleteReply",
+          thread: root.id,
+          reply: reply.id,
+        })
+      ).ok(),
+    ).toBe(true);
+    expect((await thread()).replies).toHaveLength(0);
+    await post(viewer, { action: "reply", thread: root.id, body: "Entrance" });
+    expect(
+      (await post(client, { action: "delete", thread: root.id })).ok(),
+    ).toBe(true);
+    expect(await thread()).toBeUndefined();
+    const editHeader = () =>
+      viewer.patch(base, {
+        headers,
+        multipart: {
+          destinations: JSON.stringify([
+            { cityId: 5419384, countryCode: "US", timeZone: "America/Denver" },
+          ]),
+          startDate: "2027-04-01",
+          endDate: "2027-04-03",
+        },
+      });
+    expect((await editHeader()).ok()).toBe(true);
     expect(
       (
         await viewer.patch(track, {
@@ -617,6 +644,13 @@ test("public preview, one-use membership, access changes and conflict protection
     ).toBeTruthy();
     expect((await client.patch(track, { headers, data: item })).status()).toBe(
       409,
+    );
+    expect(
+      (await client.patch(member, { headers, data: { role: "viewer" } })).ok(),
+    ).toBe(true);
+    expect((await editHeader()).ok()).toBe(false);
+    expect((await viewer.patch(track, { headers, data: item })).status()).toBe(
+      403,
     );
     expect((await viewer.delete(member, { headers })).status()).toBe(403);
     expect((await client.delete(member, { headers })).ok()).toBeTruthy();
