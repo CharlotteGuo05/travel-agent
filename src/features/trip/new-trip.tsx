@@ -165,7 +165,7 @@ function Days({
           );
         })}
       </div>
-      <WeatherRows cities={cities} date={selected} />
+      <WeatherRows tripId={tripId} cities={cities} date={selected} />
       <TripMap stops={stops} day={selected} />
       <h3 className="mt-6 font-semibold">
         {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
@@ -616,7 +616,7 @@ export function TripHeader({
         </div>
       </div>
       <Days
-        cities={cities}
+        cities={initial.destinations ?? []}
         changed={(day, tracks, gallery) => {
           const next = {
             ...current.current,

@@ -1,5 +1,7 @@
 import { bookingFile } from "./booking-files";
 import "server-only";
+import type { Destination } from "../../features/trip/places";
+import { googleForecast } from "./google-weather";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveDestinations } from "./places";
 import { discussion } from "./discussion";
@@ -131,7 +133,14 @@ export async function tripRequest(
   request: NextRequest,
   id?: string,
   cover = false,
-  mode?: "files" | "discussion" | "gallery" | "tracks" | "flight" | "places",
+  mode?:
+    | "weather"
+    | "files"
+    | "discussion"
+    | "gallery"
+    | "tracks"
+    | "flight"
+    | "places",
   trackId?: string,
 ) {
   try {
@@ -148,6 +157,23 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "weather") {
+      const cityId = Number(request.nextUrl.searchParams.get("cityId"));
+      if (!Number.isSafeInteger(cityId) || cityId <= 0)
+        return result({ error: "Invalid destination." }, 400);
+      const {
+        rows: [trip],
+      } = await database().query<{ destinations: Destination[] }>(
+        `select t.destinations from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and ${access}`,
+        [hash, id],
+      );
+      const city = trip?.destinations?.find((c) => c.cityId === cityId);
+      if (!city) return result({ error: "Destination unavailable." }, 404);
+      const days = await googleForecast(city);
+      return days
+        ? result({ days })
+        : result({ error: "Weather unavailable." }, 503);
+    }
     if (id && mode === "files" && trackId)
       return await bookingFile(request, hash, id, trackId);
     if (id && mode === "places") {

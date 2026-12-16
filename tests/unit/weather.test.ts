@@ -1,46 +1,64 @@
 import { expect, test } from "vitest";
 import {
-  weatherForDay,
-  condition,
-  weatherUrl,
-} from "../../src/features/trip/weather";
-const data = {
-  time: ["2026-12-24", "2026-12-25"],
-  weather_code: [71, 0],
-  temperature_2m_min: [-4.1, 0],
-  temperature_2m_max: [0, 5.7],
+  forecastUrl,
+  parseForecast,
+} from "../../src/lib/server/google-weather";
+import { iconFor } from "../../src/features/trip/weather";
+const part = {
+  weatherCondition: { type: "LIGHT_SNOW", description: { text: "Light snow" } },
+  precipitation: { probability: { percent: 45 } },
 };
-test("forecast rows match local dates, preserve freezing temperatures and never invent missing data", () => {
-  expect(weatherForDay(data, "2026-12-24")).toEqual({
-    text: "Snow",
-    low: -4,
-    high: 0,
+const day = {
+  displayDate: { year: 2027, month: 1, day: 4 },
+  minTemperature: { degrees: -8.1, unit: "CELSIUS" },
+  maxTemperature: { degrees: 0, unit: "CELSIUS" },
+  daytimeForecast: part,
+  nighttimeForecast: {
+    ...part,
+    precipitation: { probability: { percent: 0 } },
+  },
+};
+test("the first page covers the full ten-day local forecast in Celsius", () => {
+  const url = forecastUrl({ latitude: 41.9, longitude: -87.6 });
+  const params = new URL(url).searchParams;
+  expect(Object.fromEntries(params)).toEqual({
+    "location.latitude": "41.9",
+    "location.longitude": "-87.6",
+    days: "10",
+    pageSize: "10",
+    languageCode: "en",
+    unitsSystem: "METRIC",
   });
-  expect(weatherForDay(data, "2026-12-25")).toEqual({
-    text: "Clear",
-    low: 0,
-    high: 6,
-  });
-  expect(weatherForDay(data, "2026-12-26")).toBeNull();
-  expect(
-    weatherForDay({ ...data, temperature_2m_max: [null] }, "2026-12-24"),
-  ).toBeNull();
-  expect(condition(1234)).toBeNull();
 });
-test("forecast URLs use city coordinates and zone without Trip or traveler identifiers", () => {
-  const url = new URL(
-    weatherUrl({
-      city: "Chicago",
-      timeZone: "America/Chicago",
-      longitude: -87.6,
-      latitude: 41.9,
-      country: "United States",
-      countryCode: "US",
-      cityId: 123456,
-      region: "IL",
-    }),
-  );
-  expect(url.searchParams.get("timezone")).toBe("America/Chicago");
-  expect(url.searchParams.get("forecast_days")).toBe("16");
-  expect(url.searchParams.has("cityId")).toBe(false);
+test("Google display date and day/night probabilities stay separate, including zero", () => {
+  const [d] = parseForecast([day]);
+  expect(d).toMatchObject({
+    date: "2027-01-04",
+    low: -8,
+    high: 0,
+    periods: [
+      { label: "Day", chance: 45, text: "Light snow" },
+      { label: "Night", chance: 0 },
+    ],
+  });
+  expect(iconFor(d.periods[0].type)).toBe("Snow");
+});
+test("full-day forecasts work without inventing precipitation or temperatures", () => {
+  const [d] = parseForecast([
+    {
+      ...day,
+      daytimeForecast: undefined,
+      nighttimeForecast: undefined,
+      fullDayForecast: { weatherCondition: part.weatherCondition },
+    },
+  ]);
+  expect(d.periods[0].label).toBe("All day");
+  expect(d.periods[0].chance).toBeUndefined();
+  expect(
+    parseForecast([
+      { ...day, minTemperature: undefined },
+      { ...day, maxTemperature: { unit: "FAHRENHEIT", degrees: 32 } },
+      { ...day, displayDate: undefined },
+    ]),
+  ).toEqual([]);
 });

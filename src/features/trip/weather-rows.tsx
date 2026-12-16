@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Destination } from "./places";
-import { weatherForDay, weatherUrl, type Forecast } from "./weather";
+import { forecastDays, iconFor, type DailyWeather } from "./weather";
+import { Thermometer } from "lucide-react";
 import { dayDiff, localDay } from "./model";
 
 function PixelWeather({ text }: { text: string }) {
@@ -50,26 +51,34 @@ function PixelWeather({ text }: { text: string }) {
     </svg>
   );
 }
-function Row({ city, date }: { city: Destination; date: string }) {
-  const [data, setData] = useState<Forecast | null>();
-
-  const url = weatherUrl(city);
+function Row({
+  city,
+  date,
+  tripId,
+}: {
+  city: Destination;
+  date: string;
+  tripId: string;
+}) {
+  const [data, setData] = useState<DailyWeather[] | null>();
+  const [revision, refresh] = useState(0);
   const offset = dayDiff(localDay(city.timeZone, new Date()), date);
-  const eligible = offset >= 0 && offset < 16;
+  const eligible = offset >= 0 && offset < forecastDays;
+  const url = "/api/trips/" + tripId + "/weather?cityId=" + city.cityId;
   useEffect(() => {
-    if (!eligible || data !== undefined) return;
+    if (!eligible) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
     let live = true;
+    const timer = setTimeout(() => controller.abort(), 9000);
     fetch(url, {
       signal: controller.signal,
-      credentials: "omit",
+      cache: "no-store",
       referrerPolicy: "no-referrer",
     })
       .then(async (r) => {
         if (!r.ok) throw Error();
-        const { daily } = await r.json();
-        if (live) setData(Array.isArray(daily?.time) ? daily : null);
+        const { days } = await r.json();
+        if (live) setData(Array.isArray(days) ? days : null);
       })
       .catch(() => {
         if (live) setData(null);
@@ -80,38 +89,79 @@ function Row({ city, date }: { city: Destination; date: string }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [url, eligible, data]);
-  const day = data && weatherForDay(data, date);
+  }, [url, eligible, revision]);
+  const day = data?.find((d) => d.date === date);
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-label">
-      <span className="mr-auto min-w-0 font-semibold wrap-anywhere">
-        {city.city}
-      </span>
-      {day ? (
-        <>
-          <span className="flex items-center gap-2 text-muted">
-            <PixelWeather text={day.text} />
-            {day.text}
-          </span>
-          <span className="font-medium tabular-nums">
+    <div className="grid gap-1 py-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 font-semibold wrap-anywhere">{city.city}</span>
+        {eligible && day && (
+          <span className="shrink-0 font-medium tabular-nums">
             <span className="text-muted">{day.low}°</span> / {day.high}°C
           </span>
-        </>
-      ) : !eligible ? (
-        <span className="text-muted">
-          {offset < 0 ? "Past date" : "Forecast available closer to trip"}
+        )}
+      </div>
+      {!eligible ? (
+        <span className="text-xs text-muted">
+          {offset < 0 ? "Past date" : "Forecast not available yet"}
         </span>
-      ) : data === null ? (
+      ) : day ? (
+        day.periods.map((part) => (
+          <div
+            key={part.label}
+            className="flex items-center gap-2 text-label text-muted"
+          >
+            <span className="w-12 shrink-0">{part.label}</span>
+            <PixelWeather text={iconFor(part.type)} />
+            <span className="min-w-0 wrap-anywhere">{part.text}</span>
+            {part.chance != null && (
+              <span
+                className="ml-auto shrink-0 font-medium text-accent tabular-nums"
+                aria-label={
+                  part.label + " precipitation probability " + part.chance + "%"
+                }
+              >
+                {part.chance}%
+              </span>
+            )}
+          </div>
+        ))
+      ) : data === undefined ? (
+        <span className="text-xs text-muted">Loading…</span>
+      ) : (
         <button
-          className="min-h-11 text-accent"
+          className="min-h-11 text-left text-accent"
           onClick={() => {
             setData(undefined);
+            refresh((v) => v + 1);
           }}
         >
           Weather unavailable · Retry
         </button>
-      ) : (
-        <span className="text-muted">{data ? "No forecast" : "Loading…"}</span>
+      )}
+      {eligible && day && city.countryCode === "JP" && (
+        <small>
+          気象データ提供：
+          <a
+            href="https://jp.weathernews.com/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            株式会社ウェザーニューズ
+          </a>
+        </small>
+      )}
+      {eligible && day && city.countryCode === "KR" && (
+        <small>
+          날씨 정보 제공:{" "}
+          <a
+            href="https://kr.weathernews.com/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            웨더뉴스
+          </a>
+        </small>
       )}
     </div>
   );
@@ -119,12 +169,31 @@ function Row({ city, date }: { city: Destination; date: string }) {
 export function WeatherRows({
   cities,
   date,
+  tripId,
 }: {
   cities: Destination[];
   date: string;
+  tripId: string;
 }) {
   const [open, setOpen] = useState(false);
-  if (!cities.length) return null;
+  const [cycle, reload] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let last = Date.now();
+    function check() {
+      if (!document.hidden && Date.now() - last >= 3600000) {
+        last = Date.now();
+        reload((v) => v + 1);
+      }
+    }
+    const timer = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [open]);
+  if (!cities.length || !tripId) return null;
   return (
     <section
       aria-label="Weather"
@@ -137,17 +206,15 @@ export function WeatherRows({
           className="flex min-h-11 items-center gap-2 font-medium text-accent"
           onClick={() => setOpen(!open)}
         >
-          <PixelWeather text="Partly cloudy" />
+          <Thermometer size={17} />
           {open ? "Hide weather" : "Show weather"}
         </button>
-        <a
-          className="grid min-h-11 place-items-center underline"
-          href="https://open-meteo.com/"
-          rel="noreferrer"
-          target="_blank"
+        <span
+          translate="no"
+          className="font-sans text-[12px] font-medium whitespace-nowrap text-[#5e5e5e]"
         >
-          Open-Meteo
-        </a>
+          Google Maps
+        </span>
       </div>
       {open && (
         <div
@@ -156,11 +223,15 @@ export function WeatherRows({
         >
           {cities.map((city) => (
             <Row
-              key={city.cityId + ":" + city.timeZone}
+              key={[tripId, city.cityId, city.timeZone, cycle].join(":")}
+              tripId={tripId}
               date={date}
               city={city}
             />
           ))}
+          <p className="py-2 text-xs text-muted">
+            Low / high · % chance of precipitation
+          </p>
         </div>
       )}
     </section>

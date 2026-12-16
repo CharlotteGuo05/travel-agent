@@ -115,7 +115,9 @@ Each flight has one card on departure day. The timeline marks both local times. 
 
 PR #9 uses a pure white canvas, translucent relief on widgets, soft blue actions and distinct blue tones for Booked and Pending. Booking references and ticket media keep opaque backing. Reduced motion, reduced transparency, forced colors and browsers without backdrop filtering have fallbacks.
 
-Show weather requests a 16-day forecast from [Open-Meteo](https://open-meteo.com/) for each saved Trip city when the selected day is within the local forecast window. Daily lows and highs use °C. The browser sends city coordinates and time zone without cookies, referrer, trip dates, accounts or booking data. The provider receives the browser IP. Results stay in component memory while open. Switching dates reuses the forecast. Older trips and distant dates get no invented readings. The Trip has a list of destinations but no per-day city assignments, so every saved city is shown. This integration uses the free noncommercial service for private testing. Check [terms and attribution](https://open-meteo.com/en/terms) before commercial deployment.
+Show weather uses [Google Weather API](https://developers.google.com/maps/documentation/weather/daily-forecast). Enable Weather API and allow it on the backend key. Set GOOGLE_WEATHER_API_KEY on the server, or allow Weather API on the existing server-only GOOGLE_PLACES_API_KEY. Never use the browser Maps key here. Restart the server. Set usage limits for billable calls.
+
+For a saved Trip, the server verifies membership and loads the requested destination from the Trip. Only coordinates and forecast options go to Google. Each city gets ten local dates including today, daily low/high in °C and day/night precipitation probabilities when supplied. Japan and South Korea use a full-day forecast. Switching days reuses the open panel's data. Reopening refreshes it, as does an hour with the panel open. Missing or distant dates never borrow another day's forecast. The panel still lists all saved Trip destinations.
 
 ## Sharing and collaboration
 
