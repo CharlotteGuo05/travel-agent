@@ -1,8 +1,10 @@
+import { TripMap } from "../map/trip-map";
+import { dayPlan } from "../map/stops";
 import { DatePicker } from "../../components/ui/pickers";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
 import { WeatherRows } from "./weather-rows";
-import { timelineForDay, timelineRows } from "./timeline";
+import { timelineRows } from "./timeline";
 import { TrackPreview, FlightTimes } from "./track-preview";
 import { TrackEditor } from "./track-editor";
 import { Gallery } from "./gallery";
@@ -67,7 +69,8 @@ function Days({
     day: selected,
     changed,
   };
-  const items = timelineRows(timelineForDay(tracks, selected, filter));
+  const { events, stops } = dayPlan(tracks, selected, filter);
+  const items = timelineRows(events);
   const icons: Record<string, typeof MapPin> = {
     flight: PlaneTakeoff,
     hotel: BedDouble,
@@ -144,7 +147,8 @@ function Days({
           );
         })}
       </div>
-      <WeatherRows cities={cities} date={selected} />
+      <WeatherRows tripId={tripId} cities={cities} date={selected} />
+      <TripMap stops={stops} day={selected} />
       <h3 className="mt-6 font-semibold">
         {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
       </h3>
@@ -591,7 +595,7 @@ export function TripHeader({
         </div>
       </div>
       <Days
-        cities={cities}
+        cities={initial.destinations ?? []}
         changed={(day, tracks, gallery) => {
           const next = {
             ...current.current,

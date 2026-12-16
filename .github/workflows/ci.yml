@@ -26,6 +26,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-postgres.sh
       - run: npm run db:up
       - run: npm run test:e2e
         env:
@@ -38,4 +39,5 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: bash scripts/ci-postgres.sh
       - run: bash supabase/tests/run.sh

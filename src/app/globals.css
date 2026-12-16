@@ -231,3 +231,22 @@ html {
     color: HighlightText;
   }
 }
+
+.trip-map-pin {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 2px solid white;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #5587ac, #274f72);
+  box-shadow: 0 3px 9px #1f476653;
+  color: white;
+  font:
+    600 14px system-ui,
+    sans-serif;
+  white-space: nowrap;
+}

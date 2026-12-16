@@ -72,16 +72,50 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   const endpoint = "/api/trips/" + id + "/tracks";
   await page.clock.setFixedTime(new Date("2027-04-02T14:00:00Z"));
   let forecasts = 0;
-  await page.route("https://api.open-meteo.com/**", (route) => {
+  const weatherPath = "/api/trips/" + id + "/weather?cityId=5419384";
+  expect((await request.get(weatherPath)).status()).toBe(401);
+  expect(
+    (await client.get("/api/trips/" + id + "/weather?cityId=1")).status(),
+  ).toBe(404);
+  let fallbacks = 0;
+  await page.route("**/weather?cityId=*", (route) => {
+    if (route.request().url().includes("provider=open-meteo")) {
+      fallbacks++;
+      return route.fulfill({
+        json: {
+          days: [
+            {
+              date: "2027-04-04",
+              low: -1,
+              high: 6,
+              periods: [
+                { label: "All day", text: "Rain", type: "RAIN", chance: 52 },
+              ],
+            },
+          ],
+        },
+      });
+    }
     forecasts++;
     return route.fulfill({
       json: {
-        daily: {
-          time: ["2027-04-02", "2027-04-03"],
-          weather_code: [71, 0],
-          temperature_2m_min: [-3, 1],
-          temperature_2m_max: [2, 8],
-        },
+        days: [
+          {
+            date: "2027-04-02",
+            low: -3,
+            high: 2,
+            periods: [
+              { label: "Day", text: "Snow", type: "SNOW", chance: 45 },
+              { label: "Night", text: "Cloudy", type: "CLOUDY", chance: 0 },
+            ],
+          },
+          {
+            date: "2027-04-03",
+            low: 1,
+            high: 8,
+            periods: [{ label: "Day", text: "Clear", type: "CLEAR" }],
+          },
+        ],
       },
     });
   });
@@ -89,10 +123,21 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await page.getByRole("button", { name: "Show weather" }).click();
   const weather = page.getByRole("region", { name: "Weather" });
   await expect(weather).toContainText("Snow");
+  await expect(weather).toContainText("45%");
+  await expect(weather.getByText("0%", { exact: true })).toBeVisible();
+  await expect(weather).toContainText("L -3° · H 2°C");
   await page.getByRole("button", { name: /April 3, 2027/ }).click();
   await expect(weather).toContainText("Clear");
+  await expect(weather).not.toContainText("45%");
   expect(forecasts).toBe(1);
+  expect(fallbacks).toBe(0);
+  await page.getByRole("button", { name: /April 4, 2027/ }).click();
+  await expect(weather).toContainText("Open-Meteo");
+  await expect(weather).toContainText("52%");
+  expect(fallbacks).toBe(1);
   await page.getByRole("button", { name: /April 2, 2027/ }).click();
+  await expect(weather).toContainText("Google Maps");
+  await expect(weather).toContainText("Snow");
   await page.getByRole("button", { name: "Hide weather" }).click();
   const dialog = page.getByRole("dialog");
   const field = (name: string) => dialog.getByLabel(name, { exact: true });
