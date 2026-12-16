@@ -429,6 +429,12 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     expect(JSON.stringify(shared)).not.toMatch(
       /TEST123|EXAMPLE12345|mail.google|private.png|example.org/,
     );
+    const fileUrl = shared.sharedBookings[0].files[0].data;
+    expect(fileUrl).toContain("/files/");
+    expect(await (await request.get(fileUrl)).text()).toBe("%PDF-1.4 test");
+    const privateFile = (await (await client.get(preview)).json()).files[3]
+      .data;
+    expect((await request.get(privateFile)).status()).toBe(404);
     const tripPath = "/api/trips/" + id;
     const { gallery } = await (await request.get(tripPath)).json();
     expect(gallery).toHaveLength(1);
@@ -450,6 +456,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     );
     expect((await request.get(preview)).status()).toBe(404);
     expect((await request.get(photo)).status()).toBe(404);
+    expect((await request.get(fileUrl)).status()).toBe(404);
   } finally {
     await db.end();
   }
@@ -467,9 +474,11 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await page
     .getByRole("button", { name: "Edit Departure Updated flight" })
     .click();
+  const beforeDelete = (await (await client.get(preview)).json()).files[0].data;
   await dialog.getByRole("button", { name: "Delete Trip Track" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Updated flight")).toHaveCount(0);
+  expect((await client.get(beforeDelete)).status()).toBe(404);
   expect((await (await client.get(endpoint)).json()).tracks).toHaveLength(3);
 });
 
@@ -525,7 +534,7 @@ test("one-click Editor invites, comment permissions, access changes and conflict
                 "base64",
               ),
           },
-          ...Array.from({ length: 18 }, (_, i) => ({
+          ...Array.from({ length: 48 }, (_, i) => ({
             name: i + ".pdf",
             data: "data:application/pdf;base64,JVBERi0xLjQ=",
           })),
@@ -550,10 +559,67 @@ test("one-click Editor invites, comment permissions, access changes and conflict
     const track = base + "/tracks/" + item.id;
     const savedFiles = (await (await client.get(track + "?preview=1")).json())
       .files;
-    expect(savedFiles).toHaveLength(20);
+    expect(savedFiles).toHaveLength(50);
     expect(savedFiles[0].data.length).toBeGreaterThan(4_100_000);
-    expect(savedFiles[19].name).toBe("last.png");
+    expect(savedFiles[49].name).toBe("last.png");
     await page.goto("/trips/" + id);
+    if (test.info().project.name === "desktop") {
+      test.setTimeout(180000);
+      const filePath = base + "/files/" + crypto.randomUUID();
+      const big = {
+        ...seed,
+        id: crypto.randomUUID(),
+        title: "Large ticket",
+        booking: {
+          ...seed.booking,
+          files: [
+            {
+              data: filePath,
+              size: 100_000_000,
+              mime: "application/pdf",
+              name: "ticket.pdf",
+            },
+          ],
+        },
+      };
+      const upload = async (part: number) => {
+        const bytes = Buffer.alloc(2_000_000, part);
+        if (!part) bytes.write("%PDF-1.4");
+        const r = await client.put(filePath, {
+          headers: {
+            ...headers,
+            "Content-Type": "application/pdf",
+            "X-File-Size": "100000000",
+            "X-File-Part": String(part),
+          },
+          data: bytes,
+        });
+        expect(r.status()).toBe(200);
+        await r.dispose();
+      };
+      await upload(0);
+      expect(
+        (await client.post(base + "/tracks", { headers, data: big })).status(),
+      ).toBe(422);
+      for (let i = 1; i < 50; i++) await upload(i);
+      expect(
+        (await client.post(base + "/tracks", { headers, data: big })).status(),
+      ).toBe(201);
+      const sizes = await page.evaluate(async (path) => {
+        const response = await fetch(path);
+        const reader = response.body!.getReader();
+        let n = 0,
+          last = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          n += value.length;
+          last = value[value.length - 1];
+        }
+        return [n, last];
+      }, filePath);
+      expect(sizes).toEqual([100_000_000, 49]);
+    }
     await page.getByLabel("Trip options").click();
     await expect(page.getByText("Copy member link")).toHaveCount(0);
     await page.evaluate(() =>

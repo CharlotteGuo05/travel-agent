@@ -1,3 +1,4 @@
+import { uploadBooking } from "./upload-booking";
 import { BookingFields } from "./booking-fields";
 import { TimePicker } from "../../components/ui/pickers";
 import { useRef, useState, useEffect } from "react";
@@ -402,7 +403,9 @@ function Editor({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...draft,
-            booking,
+            booking: remove
+              ? undefined
+              : await uploadBooking(tripId, booking, setMessage),
             id: base?.id ?? requestId.current,
             version: base?.version,
           }),
@@ -866,7 +869,6 @@ function Editor({
               booking={booking}
               setBooking={setBooking}
               input={input}
-              setSaving={setSaving}
               setMessage={setMessage}
             />
           )}
@@ -935,7 +937,19 @@ function Editor({
                 <a
                   key={i}
                   className="text-accent wrap-anywhere"
-                  href={file.data}
+                  href={file.source ? undefined : file.data}
+                  onClick={
+                    file.source
+                      ? () => {
+                          const url = URL.createObjectURL(file.source!);
+                          const link = document.createElement("a");
+                          link.download = file.name;
+                          link.href = url;
+                          link.click();
+                          setTimeout(() => URL.revokeObjectURL(url), 10000);
+                        }
+                      : undefined
+                  }
                   download={file.name}
                 >
                   Download {file.name}

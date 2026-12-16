@@ -1,5 +1,6 @@
-export const maxBookingFiles = 20;
-export const maxBookingBytes = 25_000_000;
+export const maxBookingFiles = 50;
+export const partBytes = 2_000_000;
+export const maxBookingBytes = 100_000_000;
 export const fileLimitLabel = `Up to ${maxBookingFiles} files · ${maxBookingBytes / 1_000_000} MB total.`;
 export function withinBookingLimits(count: number, bytes: number) {
   return count <= maxBookingFiles && bytes <= maxBookingBytes;
@@ -8,6 +9,9 @@ export function withinBookingLimits(count: number, bytes: number) {
 export type BookingFile = {
   name: string;
   data: string;
+  source?: File;
+  size?: number;
+  mime?: string;
   kind?: "ticket" | "qr" | "photo";
   shared?: boolean;
 };
@@ -62,7 +66,13 @@ export function sharedFields(b: Booking): Booking {
         : "",
     files: filesOf(b)
       .filter((f) => f.shared === true)
-      .map(({ name, data, kind }) => ({ name, data, kind })),
+      .map(({ name, data, kind, size, mime }) => ({
+        name,
+        data,
+        kind,
+        size,
+        mime,
+      })),
   };
 }
 export const emptyBooking: Booking = { confirmation: "", link: "" };

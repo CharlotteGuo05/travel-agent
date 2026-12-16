@@ -1,3 +1,4 @@
+import { bookingFile } from "./booking-files";
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveDestinations } from "./places";
@@ -130,7 +131,7 @@ export async function tripRequest(
   request: NextRequest,
   id?: string,
   cover = false,
-  mode?: "discussion" | "gallery" | "tracks" | "flight" | "places",
+  mode?: "files" | "discussion" | "gallery" | "tracks" | "flight" | "places",
   trackId?: string,
 ) {
   try {
@@ -147,6 +148,8 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "files" && trackId)
+      return await bookingFile(request, hash, id, trackId);
     if (id && mode === "places") {
       const data = await request.json().catch(() => null);
       const lookupZone =

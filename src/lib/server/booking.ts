@@ -36,12 +36,18 @@ export function validBooking(value: Booking) {
   const files = filesOf(value);
   if (!withinBookingLimits(files.length, 0)) return false;
   let total = 0;
+  let inline = 0;
   for (const file of files) {
     if (!validFile(file)) return false;
-    total += Buffer.byteLength(
-      file.data.slice(file.data.indexOf(",") + 1),
-      "base64",
-    );
+    if (file.data.startsWith("data:")) {
+      const size = Buffer.byteLength(
+        file.data.slice(file.data.indexOf(",") + 1),
+        "base64",
+      );
+      inline += size;
+      if (inline > 25_000_000) return false;
+      total += size;
+    } else total += file.size!;
     if (total > maxBookingBytes) return false;
   }
   return true;
@@ -55,9 +61,19 @@ function validFile(file: BookingFile) {
     typeof file.name !== "string" ||
     file.name.length > 255 ||
     typeof file.data !== "string" ||
-    file.data.length > 4 * Math.ceil(maxBookingBytes / 3) + 100
+    file.data.length > 33_333_436
   )
     return false;
+  if (file.data.startsWith("/api/"))
+    return (
+      file.data.length < 120 &&
+      typeof file.size === "number" &&
+      Number.isSafeInteger(file.size) &&
+      file.size > 0 &&
+      typeof file.mime === "string" &&
+      (file.mime !== "application/pdf" || !file.kind || file.kind === "ticket")
+    );
+  if (file.size !== undefined || file.mime !== undefined) return false;
   const match =
     /^data:(application\/pdf|image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(
       file.data,
@@ -127,12 +143,16 @@ export async function writeBooking(
   user: string,
   value: Booking,
 ) {
-  const files = filesOf(value).map(({ name, data, kind, shared }) => ({
-    name,
-    data,
-    kind: kind ?? "ticket",
-    shared: shared === true,
-  }));
+  const files = filesOf(value).map(
+    ({ name, data, kind, shared, size, mime }) => ({
+      size,
+      mime,
+      name,
+      data,
+      kind: kind ?? "ticket",
+      shared: shared === true,
+    }),
+  );
   await db.query(
     "delete from travel.booking_photos where track_id=$1 and user_id=$2",
     [id, user],
