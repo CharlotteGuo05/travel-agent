@@ -123,3 +123,9 @@ Run `npm run db:up` to apply `20261215000800_trip_access.sql` before starting th
 
 - **Trip options → Share** copies one single-use Editor invitation. If clipboard access fails, select and copy the displayed URL. Send it privately. Recipients sign in or create an account and tap Join Trip. They can edit Trip details and Trip Tracks, comment and see explicitly shared bookings.
 - **Trip options → Members** lets the owner revoke unused invitations, remove members or change existing roles. Viewers can read shared bookings and comment. Only token digests are stored. Redact invitation paths from hosting logs and analytics.
+
+## Trip Map
+
+Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in .env.local to a dedicated browser key restricted to your development and production website origins and to Maps JavaScript API and Places API (New). Keep GOOGLE_PLACES_API_KEY server-only. Restart development or rebuild for deployment. Set `NEXT_PUBLIC_GOOGLE_MAP_ID` to a JavaScript map ID for production. Local testing defaults to DEMO_MAP_ID.
+
+The daily map resolves selected Place IDs and searches for airports using three-letter codes. These Google requests can incur charges. The map does not send notes, credentials or booking details. Coordinates are reused in memory during the mounted itinerary. Typed stops without a Place ID stay on the timeline. Airport matches depend on provider results. Arrow lines show sequence, not navigation or travel time. Without a key or on network failure, the itinerary remains editable. No database migration is required.
