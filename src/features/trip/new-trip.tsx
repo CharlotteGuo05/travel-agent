@@ -1,10 +1,10 @@
 import { TripMap } from "../map/trip-map";
-import { mapStops } from "../map/stops";
+import { dayPlan } from "../map/stops";
 import { DatePicker } from "../../components/ui/pickers";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ArrowUp, X } from "lucide-react";
 import { WeatherRows } from "./weather-rows";
-import { timelineForDay, timelineRows } from "./timeline";
+import { timelineRows } from "./timeline";
 import { TrackPreview, FlightTimes } from "./track-preview";
 import { TrackEditor } from "./track-editor";
 import { Gallery } from "./gallery";
@@ -69,8 +69,7 @@ function Days({
     day: selected,
     changed,
   };
-  const events = timelineForDay(tracks, selected, filter);
-  const stops = mapStops(events);
+  const { events, stops } = dayPlan(tracks, selected, filter);
   const items = timelineRows(events);
   const icons: Record<string, typeof MapPin> = {
     flight: PlaneTakeoff,

@@ -1,7 +1,12 @@
 import { test, expect } from "vitest";
 import { blankTrack, type Track } from "../../src/features/trip/track";
 import { timelineForDay } from "../../src/features/trip/timeline";
-import { mapStops, groups, mapsLink } from "../../src/features/map/stops";
+import {
+  dayPlan,
+  mapStops,
+  groups,
+  mapsLink,
+} from "../../src/features/map/stops";
 const date = "2027-01-01",
   next = "2027-01-02";
 const stop: Track = {
@@ -60,4 +65,35 @@ test("untimed stops remain selectable and repeat visits share one pin", () => {
     "flight",
     "flight",
   ]);
+});
+
+test("hotels stay on the map throughout the booking without creating timeline events", () => {
+  const hotel = {
+    ...stop,
+    kind: "hotel",
+    endDate: "2027-01-05",
+    endTime: "11:00",
+  };
+  expect(dayPlan([hotel], "2026-12-31").stops).toEqual([]);
+  expect(dayPlan([hotel], date).stops.map((s) => s.event)).toEqual([
+    "Check-in",
+  ]);
+  for (const day of [next, "2027-01-03", "2027-01-04"]) {
+    const plan = dayPlan([hotel], day, "pending");
+    expect(plan.events).toEqual([]);
+    expect(plan.stops).toMatchObject([
+      {
+        kind: "hotel",
+        placeId: hotel.placeId,
+        event: "Hotel stay",
+        time: "All day",
+      },
+    ]);
+    expect(dayPlan([hotel], day, "booked").stops).toEqual([]);
+    expect(dayPlan([{ ...hotel, placeId: "" }], day).stops).toEqual([]);
+  }
+  expect(dayPlan([hotel], hotel.endDate).stops.map((s) => s.event)).toEqual([
+    "Check-out",
+  ]);
+  expect(dayPlan([hotel], "2027-01-06").stops).toEqual([]);
 });

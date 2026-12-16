@@ -1,4 +1,5 @@
-import type { TimelineEntry } from "../trip/timeline";
+import type { Track } from "../trip/track";
+import { timelineForDay, type TimelineEntry } from "../trip/timeline";
 
 export type Stop = {
   number: number;
@@ -33,6 +34,34 @@ export function mapStops(entries: TimelineEntry[]): Stop[] {
       },
     ];
   });
+}
+export function dayPlan(tracks: Track[], day: string, filter = "all") {
+  const events = timelineForDay(tracks, day, filter);
+  const stops = mapStops(events);
+  // The timeline already supplies both boundary days. A stay has no
+  // scheduled event on the intervening days, but still belongs on the map.
+  let nextNumber = events.length + 1;
+  for (const track of tracks) {
+    if (
+      track.kind === "hotel" &&
+      track.placeId &&
+      track.date &&
+      track.date < day &&
+      day < track.endDate &&
+      (filter === "all" || track.status === filter)
+    ) {
+      stops.push({
+        number: nextNumber++,
+        kind: track.kind,
+        name: track.location || track.title,
+        time: "All day",
+        event: "Hotel stay",
+        placeId: track.placeId,
+        airport: "",
+      });
+    }
+  }
+  return { events, stops };
 }
 export function mapsLink(stop: Stop) {
   const query = new URLSearchParams({ api: "1", query: stop.name });

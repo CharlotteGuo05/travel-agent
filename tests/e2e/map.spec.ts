@@ -24,11 +24,23 @@ test("daily map retries independently, follows filters and opens the selected st
     destinations: [],
     timeZone: "UTC",
     startDate: date,
-    endDate: next,
+    endDate: "2027-01-05",
     travelers: ["A"],
     emoji: "",
     tracks: [
       track,
+      {
+        ...track,
+        kind: "hotel",
+        date: next,
+        endDate: "2027-01-04",
+        endTime: "11:00",
+        id: "stay",
+        placeId: "inn",
+        location: "Harbor Inn",
+        title: "Hotel",
+        status: "booked",
+      },
       {
         ...track,
         id: "two",
@@ -126,6 +138,18 @@ test("daily map retries independently, follows filters and opens the selected st
   await page.getByLabel("Filter by booking status").selectOption("booked");
   await expect(map.locator(".trip-map-pin")).toHaveCount(1);
   await expect(map.getByText("last street")).toHaveCount(0);
+  const days = page
+    .getByRole("group", { name: "Trip days" })
+    .getByRole("button");
+  await days.nth(1).click();
+  await expect(map.getByTitle("Check-in · Harbor Inn")).toBeVisible();
+  await days.nth(2).click();
+  await map.getByTitle("Hotel stay · Harbor Inn").click();
+  await expect(map.getByText("Hotel stay · All day")).toBeVisible();
+  await expect(map.locator('[data-kind="hotel"]')).toHaveCount(1);
+  await expect(page.getByText("No matching plans")).toBeVisible();
+  await days.nth(3).click();
+  await expect(map.getByTitle("Check-out · Harbor Inn")).toBeVisible();
   await page
     .getByRole("group", { name: "Trip days" })
     .getByRole("button")
