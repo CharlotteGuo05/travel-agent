@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BriefcaseBusiness, UserRound } from "lucide-react";
-import { clsx } from "clsx";
+import { GlassSurface } from "./glass-surface";
 
 const destinations = { Trip: BriefcaseBusiness, Me: UserRound };
 type Tab = keyof typeof destinations;
@@ -11,9 +11,10 @@ export function BottomNavigation() {
   return (
     <nav
       aria-label="Main"
-      className="glass floating-nav fixed inset-x-4 z-10 mx-auto max-w-sm rounded-full"
+      className="floating-nav fixed inset-x-4 z-10 mx-auto max-w-sm rounded-full"
     >
-      <div className="mx-auto flex max-w-sm justify-around py-2">
+      <GlassSurface radius={48} />
+      <div className="relative flex gap-1 p-1.5">
         {(Object.keys(destinations) as Tab[]).map((name) => {
           const Icon = destinations[name];
           return (
@@ -21,11 +22,9 @@ export function BottomNavigation() {
               key={name}
               href={name === "Trip" ? "/trips" : "/me"}
               aria-current={active === name ? "page" : undefined}
-              className="flex min-h-12 min-w-24 flex-col items-center gap-1 text-xs font-semibold text-muted aria-[current=page]:text-accent"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold text-muted aria-[current=page]:bg-black/5 aria-[current=page]:text-[#145cc5] motion-safe:transition-colors hover:bg-black/5"
             >
-              <span className="rounded-full px-5 py-1">
-                <Icon size={20} />
-              </span>
+              <Icon size={20} aria-hidden="true" />
               {name}
             </Link>
           );
@@ -54,15 +53,13 @@ export function DateSelector({
           key={day}
           aria-pressed={day === value}
           onClick={() => onChange(day)}
-          className={clsx(
-            "flex min-w-14 flex-col items-center rounded-2xl border px-4 py-2",
-            day === value
-              ? "day-tile text-accent border-transparent"
-              : "day-tile border-transparent",
-          )}
+          className="day-tile relative flex min-w-14 flex-col items-center rounded-2xl px-4 py-2"
         >
-          <span className="text-xs uppercase tracking-wide">{label}</span>
-          <span className="text-lg font-semibold">{day}</span>
+          {day === value && <GlassSurface radius={16} />}
+          <span className="relative text-xs uppercase tracking-wide">
+            {label}
+          </span>
+          <span className="relative text-lg font-semibold">{day}</span>
         </button>
       ))}
     </div>

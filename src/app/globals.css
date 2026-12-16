@@ -79,7 +79,6 @@ h3 {
 .glass,
 .glass-widget,
 .glass-pill,
-.day-tile,
 .sky-action {
   background: #f6f7f8;
   border: 1px solid #ffffffed;
@@ -108,13 +107,11 @@ h3 {
   .glass-sheet {
     background: linear-gradient(148deg, #fff, #f5f6f7ed 55%, #fffffffa);
   }
-  .glass-pill,
-  .day-tile {
+  .glass-pill {
     background: linear-gradient(145deg, #ffffffeb, #edeff1c9 70%, #f8f9fae6);
   }
 }
-.glass-pill,
-.day-tile {
+.glass-pill {
   box-shadow:
     inset 1px 2px 3px white,
     inset -1px -2px 3px #4553610a,
@@ -131,7 +128,6 @@ h3 {
 }
 .sky-action,
 .picker-choice[aria-pressed="true"],
-.day-tile[aria-pressed="true"],
 .glass-pill[aria-pressed="true"] {
   background: linear-gradient(150deg, #e3f2ff, #b5d3ec 72%, #d3e7f6);
   color: #244765;
@@ -141,8 +137,7 @@ h3 {
     inset -2px -3px 5px #678aa220,
     2px 4px 9px #31495e22;
 }
-.picker-choice[aria-pressed="true"],
-.day-tile[aria-pressed="true"] {
+.picker-choice[aria-pressed="true"] {
   color: #244765;
   box-shadow:
     inset 2px 3px 5px #43668535,
@@ -165,6 +160,23 @@ select {
 }
 .sky-cover {
   background: linear-gradient(145deg, #fcfcfc, #eceef0 65%, #f8f9fa);
+}
+.travel-glass {
+  --lq-tint: rgb(255 255 255 / 80%);
+  --lq-shadow: 0 4px 14px rgb(0 0 0 / 10%), 0 1px 3px rgb(0 0 0 / 8%);
+  background-color: rgb(255 255 255 / 50%);
+}
+.day-tile[aria-pressed="true"] {
+  color: #145cc5;
+}
+.day-tile[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
 .floating-nav {
   bottom: calc(12px + env(safe-area-inset-bottom));
@@ -204,11 +216,17 @@ html {
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .travel-glass {
+    display: none;
+  }
+  .floating-nav {
+    border: 1px solid CanvasText;
+  }
+  .floating-nav,
   body,
   .glass,
   .glass-widget,
   .glass-pill,
-  .day-tile,
   .sky-cover,
   .sky-action,
   .picker-choice[aria-pressed="true"],
