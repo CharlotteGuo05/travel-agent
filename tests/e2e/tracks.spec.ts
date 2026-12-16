@@ -72,6 +72,15 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   const endpoint = "/api/trips/" + id + "/tracks";
   await page.clock.setFixedTime(new Date("2027-04-02T14:00:00Z"));
   let forecasts = 0;
+  const routesPath = "/api/trips/" + id + "/routes";
+  expect((await request.post(routesPath, { headers, data: {} })).status()).toBe(
+    401,
+  );
+  expect(
+    (
+      await client.post(routesPath, { headers, data: { from: "not a track" } })
+    ).status(),
+  ).toBe(400);
   const weatherPath = "/api/trips/" + id + "/weather?cityId=5419384";
   expect((await request.get(weatherPath)).status()).toBe(401);
   expect(
@@ -408,6 +417,23 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
       })
     ).status(),
   ).toBe(200);
+  const point = { id: flight.id, version: flight.version };
+  const pair = {
+    day: flight.date,
+    from: { ...point, event: "Departure" },
+    to: { ...point, event: "Arrival" },
+  };
+  expect(
+    (await request.post(routesPath, { headers, data: pair })).status(),
+  ).toBe(404);
+  expect(
+    (
+      await client.post(routesPath, {
+        headers,
+        data: { ...pair, to: { ...pair.to, version: -1 } },
+      })
+    ).status(),
+  ).toBe(404);
   expect(
     (
       await request.delete(endpoint + "/" + flight.id, {

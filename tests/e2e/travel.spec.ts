@@ -1,0 +1,76 @@
+import { test, expect } from "@playwright/test";
+import { blankTrack } from "../../src/features/trip/track";
+test("compare a Chicago connection, retry and switch modes without editing tracks", async ({
+  page,
+}) => {
+  const date = "2027-01-05";
+  const end = Date.parse(date + "T17:30:00-06:00") / 1000;
+  const track = {
+    ...blankTrack,
+    date,
+    id: "a",
+    version: 1,
+    timeZone: "America/Chicago",
+    title: "Museum",
+    location: "Museum",
+    placeId: "museum",
+    time: "16:00",
+    endTime: "17:30",
+    startEpoch: end - 5400,
+    endEpoch: end,
+  };
+  const trip = {
+    id: "demo",
+    owned: true,
+    city: "",
+    country: "",
+    destinations: [],
+    timeZone: track.timeZone,
+    startDate: date,
+    endDate: "2027-01-06",
+    travelers: ["A"],
+    emoji: "",
+    tracks: [
+      track,
+      {
+        ...track,
+        id: "b",
+        title: "Dinner",
+        location: "Dinner",
+        kind: "restaurant",
+        placeId: "dinner",
+        time: "18:00",
+        startEpoch: end + 1800,
+        endEpoch: null,
+        endTime: "",
+      },
+    ],
+  };
+  await page.route("**/api/trips/demo", (r) => r.fulfill({ json: trip }));
+  let calls = 0;
+  await page.route("**/api/trips/demo/routes", (r) => {
+    calls++;
+    return r.fulfill({
+      json:
+        calls === 1
+          ? { Walk: null, Transit: 1200, Drive: "error" }
+          : { Walk: 2100, Transit: 1200, Drive: null },
+    });
+  });
+  await page.goto("/trips/demo?date=" + date);
+  const leg = page.getByRole("group", { name: "Travel from Museum to Dinner" });
+  await leg.scrollIntoViewIfNeeded();
+  await expect(leg.getByText("10 min to spare")).toBeVisible();
+  await leg.getByRole("button", { name: "Retry route" }).click();
+  await expect(leg.getByText("5 min late")).toBeVisible();
+  await leg.getByRole("button", { name: /Transit/ }).click();
+  await expect(leg.getByText("10 min to spare")).toBeVisible();
+  await expect(leg.getByRole("button", { name: /Drive/ })).toBeDisabled();
+  expect(calls).toBe(2);
+  await page
+    .getByRole("group", { name: "Trip days" })
+    .getByRole("button")
+    .last()
+    .click();
+  await expect(leg).toHaveCount(0);
+});

@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import { TravelOptions } from "../map/travel-options";
+import { routeBefore } from "../map/travel";
 import { TripMap } from "../map/trip-map";
 import { dayPlan } from "../map/stops";
 import { DatePicker } from "../../components/ui/pickers";
@@ -148,7 +151,7 @@ function Days({
         })}
       </div>
       <WeatherRows tripId={tripId} cities={cities} date={selected} />
-      <TripMap stops={stops} day={selected} />
+      <TripMap tripId={tripId} stops={stops} day={selected} />
       <h3 className="mt-6 font-semibold">
         {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
       </h3>
@@ -186,6 +189,10 @@ function Days({
                   <TrackPreview tripId={tripId} track={t} event={event} />
                 </li>
               );
+            const index = events.findIndex(
+              (e) => e.track === t && e.ending === ending,
+            );
+            const leg = routeBefore(events, stops, index);
             const id = ending ? t.id + "-end" : t.id;
             const label =
               event ||
@@ -195,95 +202,107 @@ function Days({
             const airport = t.kind === "flight" ? t.departure : "";
 
             return (
-              <li
-                key={id}
-                id={id}
-                aria-label={label + " · " + t.title}
-                className="flex gap-2"
-              >
-                <div className="flex w-14 shrink-0 flex-col justify-between gap-3 pt-4 pb-3 text-left text-sm font-semibold tabular-nums">
-                  <div>
-                    {airport && <span className="sr-only">Departure </span>}
-                    {time ? (
-                      <time dateTime={selected + "T" + time}>{time}</time>
+              <Fragment key={id}>
+                {leg && (
+                  <li className="min-w-0 sm:ml-16">
+                    {leg === "missing" ? (
+                      <span className="block text-center text-xs text-muted">
+                        Location needed
+                      </span>
                     ) : (
-                      <span className="text-xs font-normal text-muted">
-                        Anytime
-                      </span>
+                      <TravelOptions tripId={tripId} day={selected} leg={leg} />
                     )}
-                    {airport && (
-                      <span className="block text-xs font-normal text-muted wrap-anywhere">
-                        {airport}
-                      </span>
-                    )}
-                  </div>
-                  {paired && (
+                  </li>
+                )}
+                <li
+                  id={id}
+                  aria-label={label + " · " + t.title}
+                  className="flex gap-2"
+                >
+                  <div className="flex w-14 shrink-0 flex-col justify-between gap-3 pt-4 pb-3 text-left text-sm font-semibold tabular-nums">
                     <div>
-                      <span className="sr-only">Arrival </span>
-                      <time dateTime={t.endDate + "T" + t.endTime}>
-                        {t.endTime}
-                      </time>
-                      {delta !== 0 && (
-                        <sup className="text-[10px] text-accent">
-                          {delta > 0 ? "+" : ""}
-                          {delta}
-                        </sup>
+                      {airport && <span className="sr-only">Departure </span>}
+                      {time ? (
+                        <time dateTime={selected + "T" + time}>{time}</time>
+                      ) : (
+                        <span className="text-xs font-normal text-muted">
+                          Anytime
+                        </span>
                       )}
-                      <span className="block text-xs font-normal text-muted">
-                        {t.arrival}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
-                  {paired && (
-                    <>
-                      <span className="absolute top-6 bottom-10 -left-px w-px bg-accent" />
-                      <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-accent" />
-                    </>
-                  )}
-                  <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
-                  <div className="glass-widget relative rounded-card p-4 max-[360px]:px-3">
-                    <TrackPreview tripId={tripId} track={t} event={event} />
-                    <div className="flex items-center gap-2 text-label text-muted capitalize max-[360px]:gap-1">
-                      <Icon
-                        size={17}
-                        className="shrink-0 text-accent max-[360px]:hidden"
-                      />
-                      <span className="min-w-0 font-medium wrap-anywhere">
-                        {airport ? "Flight" : label}
-                      </span>
-                      <span
-                        className={
-                          "glass-pill ml-auto rounded-full px-2 py-1 " +
-                          (t.status === "booked" ? "booked" : "pending")
-                        }
-                      >
-                        {t.status}
-                      </span>
-                      {editable && (
-                        <TrackEditor
-                          {...editor}
-                          track={t}
-                          event={event}
-                          ending={ending}
-                        />
+                      {airport && (
+                        <span className="block text-xs font-normal text-muted wrap-anywhere">
+                          {airport}
+                        </span>
                       )}
                     </div>
-                    <p className="mt-3 font-semibold wrap-anywhere">
-                      {t.title}
-                    </p>
-                    {t.kind === "flight" && t.endTime && (
-                      <FlightTimes track={t} />
-                    )}
-                    {!airport && t.location && t.location !== t.title && (
-                      <p className="mt-1 text-label text-muted wrap-anywhere">
-                        {t.location}
-                      </p>
+                    {paired && (
+                      <div>
+                        <span className="sr-only">Arrival </span>
+                        <time dateTime={t.endDate + "T" + t.endTime}>
+                          {t.endTime}
+                        </time>
+                        {delta !== 0 && (
+                          <sup className="text-[10px] text-accent">
+                            {delta > 0 ? "+" : ""}
+                            {delta}
+                          </sup>
+                        )}
+                        <span className="block text-xs font-normal text-muted">
+                          {t.arrival}
+                        </span>
+                      </div>
                     )}
                   </div>
-                </div>
-              </li>
+                  <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
+                    {paired && (
+                      <>
+                        <span className="absolute top-6 bottom-10 -left-px w-px bg-accent" />
+                        <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-accent" />
+                      </>
+                    )}
+                    <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
+                    <div className="glass-widget relative rounded-card p-4 max-[360px]:px-3">
+                      <TrackPreview tripId={tripId} track={t} event={event} />
+                      <div className="flex items-center gap-2 text-label text-muted capitalize max-[360px]:gap-1">
+                        <Icon
+                          size={17}
+                          className="shrink-0 text-accent max-[360px]:hidden"
+                        />
+                        <span className="min-w-0 font-medium wrap-anywhere">
+                          {airport ? "Flight" : label}
+                        </span>
+                        <span
+                          className={
+                            "glass-pill ml-auto rounded-full px-2 py-1 " +
+                            (t.status === "booked" ? "booked" : "pending")
+                          }
+                        >
+                          {t.status}
+                        </span>
+                        {editable && (
+                          <TrackEditor
+                            {...editor}
+                            track={t}
+                            event={event}
+                            ending={ending}
+                          />
+                        )}
+                      </div>
+                      <p className="mt-3 font-semibold wrap-anywhere">
+                        {t.title}
+                      </p>
+                      {t.kind === "flight" && t.endTime && (
+                        <FlightTimes track={t} />
+                      )}
+                      {!airport && t.location && t.location !== t.title && (
+                        <p className="mt-1 text-label text-muted wrap-anywhere">
+                          {t.location}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              </Fragment>
             );
           })}
         </ol>
