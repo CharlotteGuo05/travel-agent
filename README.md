@@ -79,7 +79,7 @@ Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Me
 
 The gallery reads ordinary photos from existing Trip Track attachments, sorted by itinerary order. An attachment with only_me visibility is available only to its uploader while they still have access to the Trip. The server checks membership again for each image. Cover uploads continue to use the local database without extra configuration.
 
-For private Supabase Storage photos, set SUPABASE_URL (HTTPS project origin), SUPABASE_SERVICE_ROLE_KEY and TRIP_PHOTO_BUCKET on the server only. Store bucket-relative paths in object_path. Do not expose the service key to the browser. Trip Track photo uploads are separate work. The gallery accepts JPEG, PNG and WebP up to 10 MB and 25 MP.
+For private Supabase Storage photos, set SUPABASE_URL (HTTPS project origin), SUPABASE_SERVICE_ROLE_KEY and TRIP_PHOTO_BUCKET on the server only. Store bucket-relative paths in object_path. Do not expose the service key to the browser. New photos use the encrypted booking store and do not require a Storage bucket. The gallery accepts JPEG, PNG and WebP up to 10 MB and 25 MP.
 
 ## Trip Track editor
 
@@ -87,7 +87,13 @@ Open a saved Trip and choose a day. Owners and editors can use **Add to Trip** a
 
 The editor retains input on failure. A repeated creation request uses the same ID. A stale edit shows the latest version and preserves your draft. The itinerary options are Flight, Hotel, Restaurant and Activity. Booked offers private details immediately after scheduling. Pending can add these from Review. The Track menu opens the saved link and attachment.
 
-Run npm run db:up for the private bookings migration. One PDF, JPEG, PNG or WebP up to 3 MB, one HTTPS deep link and a confirmation number per account and Track are encrypted with a derived server key. Keep USER_ID_KEY stable. Deleting a Track deletes its private bookings. Only that account can retrieve its details while it retains Trip access.
+### Booking files and Gmail
+
+Run `npm run db:up` to apply `20261215000700_booking_photos.sql` before starting the app. Keep USER_ID_KEY stable. Existing single-file bookings remain private. The encrypted per-user booking holds up to eight files (3 MB combined), confirmation number, HTTPS booking link and personal Gmail message link. Deleting the Track cascades to bookings and gallery handles.
+
+From Booking details, attach PDFs or images. Label images as Ticket, QR code or Photo. Only explicitly labeled photos appear in the gallery. Only me is the default. Select Only me or Trip members side by side. The blue pill shows the active choice for each item. Anyone with a downloaded copy can keep it. Removing membership blocks new requests. Attachments here are uploaded separately, never read from Gmail.
+
+Open a message in Gmail on the web, copy the full mail.google.com URL and paste it in Gmail link. Open Gmail uses a standard HTTPS link with no referrer. The OS may open an associated app or the web page. Sign in with the correct Google account there. The app does not request Gmail OAuth, verify mailbox ownership or sync email. Only the Travel Agent account that saved the link receives it. Other members see a notice and explicitly shared items. Preview responses are private and uncached.
 
 For live schedule import set AERODATABOX_RAPIDAPI_KEY on the server with an active AeroDataBox subscription on RapidAPI, then restart. Only the flight number and departure date go to the provider. No confirmation, link or file is sent. Without a key or matching schedule, retry or choose Enter manually. Scheduled times are editable and never inferred from an attachment.
 

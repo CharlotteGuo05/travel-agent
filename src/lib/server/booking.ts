@@ -8,7 +8,12 @@ import {
 import type { PoolClient } from "pg";
 import { settings } from "./auth";
 import {
-  safeLink,
+  filesOf,
+  isMailHost,
+  linkError,
+  sharedFields,
+  type BookingFile,
+  type BookingPreview,
   type Booking,
   emptyBooking,
 } from "../../features/trip/booking";
@@ -19,13 +24,29 @@ export function validBooking(value: Booking) {
     typeof value.confirmation !== "string" ||
     value.confirmation.length > 200 ||
     typeof value.link !== "string" ||
-    (value.link && !safeLink(value.link))
+    (value.gmail !== undefined && typeof value.gmail !== "string") ||
+    linkError(value) ||
+    (value.file !== undefined && value.files !== undefined) ||
+    (value.files !== undefined && !Array.isArray(value.files)) ||
+    value.file === null
   )
     return false;
-  if (value.file === undefined) return true;
-  const file = value.file;
+  const files = filesOf(value);
+  return (
+    files.length <= 8 &&
+    files.every(validFile) &&
+    files.reduce(
+      (n, f) => n + Buffer.byteLength(f.data.split(",")[1], "base64"),
+      0,
+    ) <= 3000000
+  );
+}
+function validFile(file: BookingFile) {
   if (
     !file ||
+    (file.kind !== undefined &&
+      !["ticket", "photo", "qr"].includes(file.kind)) ||
+    !file.name ||
     typeof file.name !== "string" ||
     file.name.length > 255 ||
     typeof file.data !== "string" ||
@@ -36,7 +57,12 @@ export function validBooking(value: Booking) {
     /^data:(application\/pdf|image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(
       file.data,
     );
-  if (!match) return false;
+  if (
+    !match ||
+    (match[1] === "application/pdf" &&
+      (file.kind === "photo" || file.kind === "qr"))
+  )
+    return false;
   const bytes = Buffer.from(match[2], "base64");
   if (bytes.length > 3000000) return false;
   const head = bytes.subarray(0, 12).toString("hex");
@@ -57,15 +83,32 @@ export async function readBooking(
   db: PoolClient,
   id: string,
   user: string,
-): Promise<Booking> {
-  const {
-    rows: [row],
-  } = await db.query(
-    "select payload from travel.private_bookings where track_id=$1 and user_id=$2",
-    [id, user],
+  preview = false,
+): Promise<BookingPreview> {
+  const { rows } = await db.query(
+    "select user_id,payload from travel.private_bookings where track_id=$1 and (user_id=$2 or $3::boolean)",
+    [id, user, preview],
   );
-  if (!row) return emptyBooking;
-  const data: Buffer = row.payload;
+  const own: BookingPreview = { ...emptyBooking };
+  const shared: Booking[] = [];
+  for (const row of rows) {
+    const b = decryptBooking(row.payload, id, row.user_id);
+    if (row.user_id === user) Object.assign(own, b);
+    else {
+      if (b.gmail || isMailHost(b.link)) own.gmailRestricted = true;
+      const fields = sharedFields(b);
+      if (fields.confirmation || fields.link || fields.files?.length)
+        shared.push(fields);
+    }
+  }
+  if (shared.length) own.sharedBookings = shared;
+  return own;
+}
+export function decryptBooking(
+  data: Buffer,
+  id: string,
+  user: string,
+): Booking {
   const dec = createDecipheriv("aes-256-gcm", key(), data.subarray(0, 12));
   dec.setAAD(Buffer.from(id + ":" + user));
   dec.setAuthTag(data.subarray(12, 28));
@@ -79,7 +122,17 @@ export async function writeBooking(
   user: string,
   value: Booking,
 ) {
-  if (!value.file && !value.link && !value.confirmation) {
+  const files = filesOf(value).map(({ name, data, kind, shared }) => ({
+    name,
+    data,
+    kind: kind ?? "ticket",
+    shared: shared === true,
+  }));
+  await db.query(
+    "delete from travel.booking_photos where track_id=$1 and user_id=$2",
+    [id, user],
+  );
+  if (!files.length && !value.link && !value.confirmation && !value.gmail) {
     await db.query(
       "delete from travel.private_bookings where track_id=$1 and user_id=$2",
       [id, user],
@@ -93,8 +146,13 @@ export async function writeBooking(
     enc.update(
       JSON.stringify({
         confirmation: value.confirmation,
-        link: value.link,
-        file: value.file && { name: value.file.name, data: value.file.data },
+        link: isMailHost(value.link) ? "" : value.link,
+        gmail: value.gmail || (isMailHost(value.link) ? value.link : ""),
+        shareLink:
+          !!value.link && !isMailHost(value.link) && value.shareLink === true,
+        shareConfirmation:
+          !!value.confirmation && value.shareConfirmation === true,
+        files,
       }),
     ),
     enc.final(),
@@ -103,4 +161,11 @@ export async function writeBooking(
     "insert into travel.private_bookings(track_id,user_id,payload) values ($1,$2,$3) on conflict(track_id,user_id) do update set payload=excluded.payload",
     [id, user, Buffer.concat([iv, enc.getAuthTag(), content])],
   );
+  for (const [index, file] of files.entries()) {
+    if (file.kind === "photo")
+      await db.query(
+        "insert into travel.booking_photos(track_id,user_id,position,shared) values ($1,$2,$3,$4)",
+        [id, user, index, file.shared],
+      );
+  }
 }

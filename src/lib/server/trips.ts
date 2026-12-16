@@ -2,7 +2,7 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveDestinations } from "./places";
 import { discussion } from "./discussion";
-import { photos, galleryPhoto } from "./gallery";
+import { galleryIndex, galleryPhoto } from "./gallery";
 import { tracks, trackJSON } from "./tracks";
 import { placeZone, suggestPlaces } from "./google-places";
 import { lookup } from "./flight-import";
@@ -245,7 +245,7 @@ export async function tripRequest(
  t.owner_id=s.user_id as owned,
  ${
    id
-     ? `array(select a.id ${photos} order by x.local_date,x.starts_at nulls last,x.created_at,x.id,a.id) as gallery,
+     ? `${galleryIndex} as gallery,
  (select count(*)::int from travel.threads h where h.trip_id=t.id and h.resolution is null) as "openCount",
  (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor')) as "canEditTracks",
  coalesce((select json_agg(${trackJSON} order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks,`
