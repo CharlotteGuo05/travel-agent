@@ -1,12 +1,7 @@
 import { test, expect } from "vitest";
 import { blankTrack, type Track } from "../../src/features/trip/track";
 import { timelineForDay } from "../../src/features/trip/timeline";
-import {
-  mapStops,
-  groups,
-  segments,
-  mapsLink,
-} from "../../src/features/map/stops";
+import { mapStops, groups, mapsLink } from "../../src/features/map/stops";
 const date = "2027-01-01",
   next = "2027-01-02";
 const stop: Track = {
@@ -34,7 +29,7 @@ test("one card can have two airport stops, split by local date on overnight flig
   expect(mapStops(timelineForDay([overnight], date))).toHaveLength(1);
   expect(mapStops(timelineForDay([overnight], next))[0].airport).toBe("SFO");
 });
-test("text-only entries keep their number, hotel checkout uses its place and filters apply", () => {
+test("text-only entries stay off the map, hotel checkout uses its place and filters apply", () => {
   const hotel = {
     ...stop,
     id: "h",
@@ -44,7 +39,7 @@ test("text-only entries keep their number, hotel checkout uses its place and fil
     endTime: "11:00",
   };
   const rows = timelineForDay([{ ...stop, placeId: "" }, hotel], date);
-  expect(mapStops(rows).map((s) => s.number)).toEqual([2]);
+  expect(mapStops(rows).map((s) => s.kind)).toEqual(["hotel"]);
   expect(mapStops(timelineForDay([hotel], next))[0].event).toBe("Check-out");
   expect(mapStops(timelineForDay([hotel], next, "booked"))).toEqual([]);
   const params = new URL(mapsLink(mapStops(rows)[0])).searchParams;
@@ -61,8 +56,8 @@ test("untimed stops remain selectable and repeat visits share one pin", () => {
   const b = { ...a, lat: 12 };
   const points = [a, { ...a, time: "", lat: 5 }, b, b, a];
   expect(groups(points).map((g) => g.length)).toEqual([2, 1, 2]);
-  expect(segments(points)).toEqual([
-    { from: a, to: b },
-    { from: b, to: a },
+  expect(mapStops(timelineForDay([flight], date)).map((s) => s.kind)).toEqual([
+    "flight",
+    "flight",
   ]);
 });

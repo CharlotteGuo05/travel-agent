@@ -1,3 +1,4 @@
+import { parseMeteo } from "../../src/lib/server/open-meteo";
 import { expect, test } from "vitest";
 import {
   forecastUrl,
@@ -61,4 +62,23 @@ test("full-day forecasts work without inventing precipitation or temperatures", 
       { ...day, displayDate: undefined },
     ]),
   ).toEqual([]);
+});
+
+test("Open-Meteo preserves local dates, freezing rain and zeroes without inventing missing readings", () => {
+  const days = parseMeteo({
+    time: ["2026-12-24", "2026-12-25", "2026-12-26"],
+    temperature_2m_min: [null, -3, 0],
+    temperature_2m_max: [3, 0, 2],
+    weather_code: [0, 66, 85],
+    precipitation_probability_max: [22, 0, null],
+  });
+  expect(days).toHaveLength(2);
+  expect(days[0]).toMatchObject({
+    date: "2026-12-25",
+    low: -3,
+    high: 0,
+    periods: [{ label: "All day", text: "Freezing rain", chance: 0 }],
+  });
+  expect(days[1].periods[0].chance).toBeUndefined();
+  expect(iconFor(days[1].periods[0].type)).toBe("Snow");
 });

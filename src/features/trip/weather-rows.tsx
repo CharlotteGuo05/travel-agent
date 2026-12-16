@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Destination } from "./places";
-import { forecastDays, iconFor, type DailyWeather } from "./weather";
-import { Thermometer } from "lucide-react";
+import {
+  fallbackDays,
+  forecastDays,
+  iconFor,
+  type DailyWeather,
+} from "./weather";
+import { Thermometer, Droplet } from "lucide-react";
 import { dayDiff, localDay } from "./model";
 
 function PixelWeather({ text }: { text: string }) {
@@ -51,22 +56,10 @@ function PixelWeather({ text }: { text: string }) {
     </svg>
   );
 }
-function Row({
-  city,
-  date,
-  tripId,
-}: {
-  city: Destination;
-  date: string;
-  tripId: string;
-}) {
+function useForecast(url: string, enabled: boolean) {
   const [data, setData] = useState<DailyWeather[] | null>();
-  const [revision, refresh] = useState(0);
-  const offset = dayDiff(localDay(city.timeZone, new Date()), date);
-  const eligible = offset >= 0 && offset < forecastDays;
-  const url = "/api/trips/" + tripId + "/weather?cityId=" + city.cityId;
   useEffect(() => {
-    if (!eligible) return;
+    if (!enabled || data !== undefined) return;
     const controller = new AbortController();
     let live = true;
     const timer = setTimeout(() => controller.abort(), 9000);
@@ -89,15 +82,43 @@ function Row({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [url, eligible, revision]);
-  const day = data?.find((d) => d.date === date);
+  }, [url, enabled, data]);
+
+  return data;
+}
+function Row({
+  city,
+  date,
+  tripId,
+  retry,
+}: {
+  city: Destination;
+  retry: () => void;
+  date: string;
+  tripId: string;
+}) {
+  const offset = dayDiff(localDay(city.timeZone, new Date()), date);
+  const eligible = offset >= 0 && offset < fallbackDays;
+  const url = "/api/trips/" + tripId + "/weather?cityId=" + city.cityId;
+  const useGoogle = eligible && offset < forecastDays;
+  const primary = useForecast(url, useGoogle);
+  const preferred = useGoogle
+    ? primary?.find((d) => d.date === date)
+    : undefined;
+  const fallback =
+    eligible && !preferred && (!useGoogle || primary !== undefined);
+  const secondary = useForecast(url + "&provider=open-meteo", fallback);
+  const day =
+    preferred ??
+    (fallback ? secondary?.find((d) => d.date === date) : undefined);
+  const loading = (fallback ? secondary : primary) === undefined;
   return (
     <div className="grid gap-1 py-3 text-sm">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 font-semibold wrap-anywhere">{city.city}</span>
         {eligible && day && (
           <span className="shrink-0 font-medium tabular-nums">
-            <span className="text-muted">{day.low}°</span> / {day.high}°C
+            <span className="text-muted">L {day.low}°</span> · H {day.high}°C
           </span>
         )}
       </div>
@@ -116,30 +137,51 @@ function Row({
             <span className="min-w-0 wrap-anywhere">{part.text}</span>
             {part.chance != null && (
               <span
-                className="ml-auto shrink-0 font-medium text-accent tabular-nums"
+                className="ml-auto inline-flex items-center gap-1 shrink-0 font-medium text-accent tabular-nums"
+                title={
+                  fallback
+                    ? "Peak precipitation probability"
+                    : "Precipitation probability"
+                }
                 aria-label={
                   part.label + " precipitation probability " + part.chance + "%"
                 }
               >
+                <Droplet size={13} aria-hidden="true" />
                 {part.chance}%
               </span>
             )}
           </div>
         ))
-      ) : data === undefined ? (
+      ) : loading ? (
         <span className="text-xs text-muted">Loading…</span>
       ) : (
-        <button
-          className="min-h-11 text-left text-accent"
-          onClick={() => {
-            setData(undefined);
-            refresh((v) => v + 1);
-          }}
-        >
+        <button className="min-h-11 text-left text-accent" onClick={retry}>
           Weather unavailable · Retry
         </button>
       )}
-      {eligible && day && city.countryCode === "JP" && (
+      {eligible && day && (
+        <div className="text-right text-xs text-muted">
+          {fallback ? (
+            <a
+              href="https://open-meteo.com/"
+              rel="noreferrer"
+              target="_blank"
+              className="underline"
+            >
+              Open-Meteo
+            </a>
+          ) : (
+            <span
+              translate="no"
+              className="font-sans text-[12px] font-medium whitespace-nowrap text-[#5e5e5e]"
+            >
+              Google Maps
+            </span>
+          )}
+        </div>
+      )}
+      {eligible && day && !fallback && city.countryCode === "JP" && (
         <small>
           気象データ提供：
           <a
@@ -151,7 +193,7 @@ function Row({
           </a>
         </small>
       )}
-      {eligible && day && city.countryCode === "KR" && (
+      {eligible && day && !fallback && city.countryCode === "KR" && (
         <small>
           날씨 정보 제공:{" "}
           <a
@@ -176,6 +218,7 @@ export function WeatherRows({
   tripId: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [attempts, tryAgain] = useState<Record<number, number>>({});
   const [cycle, reload] = useState(0);
   useEffect(() => {
     if (!open) return;
@@ -209,12 +252,6 @@ export function WeatherRows({
           <Thermometer size={17} />
           {open ? "Hide weather" : "Show weather"}
         </button>
-        <span
-          translate="no"
-          className="font-sans text-[12px] font-medium whitespace-nowrap text-[#5e5e5e]"
-        >
-          Google Maps
-        </span>
       </div>
       {open && (
         <div
@@ -223,15 +260,24 @@ export function WeatherRows({
         >
           {cities.map((city) => (
             <Row
-              key={[tripId, city.cityId, city.timeZone, cycle].join(":")}
+              key={[
+                tripId,
+                city.cityId,
+                city.timeZone,
+                cycle,
+                attempts[city.cityId],
+              ].join(":")}
+              retry={() =>
+                tryAgain((old) => ({
+                  ...old,
+                  [city.cityId]: (old[city.cityId] ?? 0) + 1,
+                }))
+              }
               tripId={tripId}
               date={date}
               city={city}
             />
           ))}
-          <p className="py-2 text-xs text-muted">
-            Low / high · % chance of precipitation
-          </p>
         </div>
       )}
     </section>

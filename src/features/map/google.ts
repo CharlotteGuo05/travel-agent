@@ -1,4 +1,4 @@
-import { groups, segments, type Located, type Stop } from "./stops";
+import { groups, type Located, type Stop } from "./stops";
 
 // The SDK is optional. Keep the browser boundary small and never send a Track to Maps.
 type Point = { lat: number; lng: number };
@@ -14,14 +14,11 @@ type Canvas = {
   setZoom(level: number): void;
 };
 type Marker = HTMLElement & { map: Canvas | null };
-type Line = { setMap(map: Canvas | null): void };
 type SDK = {
   importLibrary(name: string): Promise<unknown>;
   Map: new (host: HTMLElement, options: object) => Canvas;
   LatLngBounds: new () => { extend(point: Point): void };
   marker: { AdvancedMarkerElement: new (options: object) => Marker };
-  Polyline: new (options: object) => Line;
-  SymbolPath: { FORWARD_CLOSED_ARROW: number };
   places: {
     Place: {
       new (options: { id: string }): PlaceData;
@@ -178,10 +175,9 @@ export function draw(
   const clusters = groups(stops);
   const bounds = new sdk.LatLngBounds();
   const markers: Marker[] = [];
-  const lines: Line[] = [];
+  const pins: { node: HTMLElement; kinds: string[] }[] = [];
   function dispose() {
     for (const marker of markers) marker.map = null;
-    for (const line of lines) line.setMap(null);
   }
   function fit() {
     if (clusters.length === 1) {
@@ -197,49 +193,19 @@ export function draw(
         map,
         position,
         gmpClickable: true,
-        title: group.map((s) => s.number + ". " + s.name).join(", "),
+        title: group
+          .map((s) => [s.event || s.kind, s.name].join(" · "))
+          .join(", "),
       });
       markers.push(marker);
       const label = document.createElement("span");
       label.className = "trip-map-pin";
-      label.textContent =
-        group.length > 2
-          ? group[0].number + " +" + (group.length - 1)
-          : group.map((s) => s.number).join(" · ");
+      pins.push({ node: label, kinds: [...new Set(group.map((s) => s.kind))] });
       marker.append(label);
       marker.addEventListener("gmp-click", () => choose(group));
     }
-    for (const { from, to } of segments(stops)) {
-      lines.push(
-        new sdk.Polyline({
-          path: [point(from), point(to)],
-          geodesic: true,
-          clickable: false,
-          strokeColor: "#386995",
-          strokeOpacity: 0.78,
-          strokeWeight: 2,
-          icons: [
-            {
-              icon: {
-                path: sdk.SymbolPath.FORWARD_CLOSED_ARROW,
-                scale: 3,
-                strokeWeight: 1,
-                fillOpacity: 1,
-              },
-              offset: "50%",
-            },
-          ],
-        }),
-      );
-    }
     fit();
-    return {
-      dispose,
-      fit,
-      hasLines: !!lines.length,
-      show: (visible: boolean) =>
-        lines.forEach((line) => line.setMap(visible ? map : null)),
-    };
+    return { dispose, fit, pins };
   } catch (error) {
     dispose();
     throw error;

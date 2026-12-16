@@ -2,6 +2,7 @@ import type { TimelineEntry } from "../trip/timeline";
 
 export type Stop = {
   number: number;
+  kind: string;
   name: string;
   time: string;
   event: string;
@@ -23,6 +24,7 @@ export function mapStops(entries: TimelineEntry[]): Stop[] {
     return [
       {
         number: i + 1,
+        kind: track.kind,
         name: airport ? airport + " Airport" : track.location || track.title,
         time,
         event,
@@ -36,15 +38,6 @@ export function mapsLink(stop: Stop) {
   const query = new URLSearchParams({ api: "1", query: stop.name });
   if (stop.placeId) query.set("query_place_id", stop.placeId);
   return "https://www.google.com/maps/search/?" + query;
-}
-export function segments(stops: Located[]) {
-  const timed = stops.filter((stop) => stop.time);
-  return timed.flatMap((from, i) => {
-    const to = timed[i + 1];
-    return to && (from.lat !== to.lat || from.lng !== to.lng)
-      ? [{ from, to }]
-      : [];
-  });
 }
 export function groups(stops: Located[]) {
   const points = new Map<string, Located[]>();

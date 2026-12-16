@@ -72,23 +72,6 @@ function Days({
   const events = timelineForDay(tracks, selected, filter);
   const stops = mapStops(events);
   const items = timelineRows(events);
-  const numbers = new Map(
-    stops.map(({ number }) => {
-      const { track, ending } = events[number - 1];
-      return [track.id + (ending ? "-end" : ""), number];
-    }),
-  );
-  function badge(track: TrackSummary, ending: boolean) {
-    const n = numbers.get(track.id + (ending ? "-end" : ""));
-    return n ? (
-      <span
-        aria-label={"Map stop " + n}
-        className="mb-1 grid size-5 place-items-center rounded-full bg-mint text-[11px] font-semibold text-accent"
-      >
-        {n}
-      </span>
-    ) : null;
-  }
   const icons: Record<string, typeof MapPin> = {
     flight: PlaneTakeoff,
     hotel: BedDouble,
@@ -191,7 +174,6 @@ function Days({
                   className="relative flex min-h-11 items-center gap-2"
                 >
                   <div className="w-14 shrink-0 text-sm font-semibold tabular-nums">
-                    {badge(t, true)}
                     <time dateTime={selected + "T" + time}>{time}</time>
                     <span className="block text-xs font-normal text-muted">
                       {t.arrival}
@@ -222,7 +204,6 @@ function Days({
               >
                 <div className="flex w-14 shrink-0 flex-col justify-between gap-3 pt-4 pb-3 text-left text-sm font-semibold tabular-nums">
                   <div>
-                    {badge(t, ending)}
                     {airport && <span className="sr-only">Departure </span>}
                     {time ? (
                       <time dateTime={selected + "T" + time}>{time}</time>
@@ -239,7 +220,6 @@ function Days({
                   </div>
                   {paired && (
                     <div>
-                      {badge(t, true)}
                       <span className="sr-only">Arrival </span>
                       <time dateTime={t.endDate + "T" + t.endTime}>
                         {t.endTime}

@@ -4,12 +4,30 @@ import {
   ArrowUpRight,
   LocateFixed,
   Map as MapIcon,
-  MoveRight,
+  Plane,
+  BedDouble,
+  Utensils,
+  Ticket,
+  MapPin,
   X,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { createMap, draw, loadMaps, resolver } from "./google";
 import { mapsLink, type Located, type Stop } from "./stops";
 
+const icons: Record<string, typeof MapPin> = {
+  flight: Plane,
+  hotel: BedDouble,
+  restaurant: Utensils,
+  activity: MapPin,
+  reservation: Ticket,
+};
+function Pin({ kind }: { kind: string }) {
+  const Icon = icons[kind] ?? MapPin;
+  return (
+    <Icon data-kind={kind} size={18} strokeWidth={2.2} aria-hidden="true" />
+  );
+}
 type Layer = ReturnType<typeof draw>;
 type Status = {
   key: string;
@@ -22,7 +40,7 @@ const control =
 export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
   const [lookup] = useState(resolver);
   const [retry, setRetry] = useState(0);
-  const [arrows, setArrows] = useState(true);
+
   const [selection, select] = useState<{ key: string; items: Located[] }>();
   const [status, setStatus] = useState<Status>();
   const host = useRef<HTMLDivElement>(null);
@@ -69,9 +87,6 @@ export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
       if (w.gm_authFailure === fail) w.gm_authFailure = previous;
     };
   }, [encoded, key, lookup]);
-  useEffect(() => {
-    layer?.show(arrows);
-  }, [arrows, layer]);
   const incomplete = current && current.points.length < stops.length;
   return (
     <section
@@ -83,17 +98,6 @@ export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
           <MapIcon size={17} className="text-accent" />
           Map
         </h3>
-        {layer?.hasLines && (
-          <button
-            type="button"
-            className={control}
-            aria-pressed={arrows}
-            onClick={() => setArrows(!arrows)}
-          >
-            <MoveRight size={16} />
-            Arrows
-          </button>
-        )}
         {layer && (
           <button
             type="button"
@@ -138,10 +142,16 @@ export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
           </button>
         </div>
       ) : null}
-      {layer?.hasLines && arrows && (
-        <p className="px-2 pt-2 text-xs text-muted">
-          Arrows show the order of timed stops.
-        </p>
+      {layer?.pins.map(({ node, kinds }, i) =>
+        createPortal(
+          <>
+            {kinds.map((kind) => (
+              <Pin key={kind} kind={kind} />
+            ))}
+          </>,
+          node,
+          String(i),
+        ),
       )}
       {layer && selected && (
         <div className="relative mt-2 grid gap-3 rounded-2xl bg-surface p-3 pr-12 text-sm">
@@ -155,9 +165,7 @@ export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
           </button>
           {selected.map((stop) => (
             <div key={stop.number} className="grid gap-1 wrap-anywhere">
-              <strong>
-                {stop.number}. {stop.name}
-              </strong>
+              <strong>{stop.name}</strong>
               <span className="text-xs text-muted">
                 {[stop.event, stop.time || "Anytime"]
                   .filter(Boolean)

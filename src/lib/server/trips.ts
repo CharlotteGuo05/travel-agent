@@ -1,6 +1,7 @@
 import { bookingFile } from "./booking-files";
 import "server-only";
 import type { Destination } from "../../features/trip/places";
+import { meteoForecast } from "./open-meteo";
 import { googleForecast } from "./google-weather";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveDestinations } from "./places";
@@ -169,7 +170,10 @@ export async function tripRequest(
       );
       const city = trip?.destinations?.find((c) => c.cityId === cityId);
       if (!city) return result({ error: "Destination unavailable." }, 404);
-      const days = await googleForecast(city);
+      const days =
+        request.nextUrl.searchParams.get("provider") === "open-meteo"
+          ? await meteoForecast(city)
+          : await googleForecast(city);
       return days
         ? result({ days })
         : result({ error: "Weather unavailable." }, 503);

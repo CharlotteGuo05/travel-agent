@@ -1,4 +1,5 @@
 export const forecastDays = 10;
+export const fallbackDays = 16;
 export type Period = {
   label: "Day" | "Night" | "All day";
   text: string;

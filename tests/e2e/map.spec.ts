@@ -40,6 +40,7 @@ test("daily map retries independently, follows filters and opens the selected st
       {
         ...track,
         id: "three",
+        kind: "restaurant",
         placeId: "last",
         time: "11:00",
         status: "booked",
@@ -101,15 +102,6 @@ test("daily map retries independently, follows filters and opens the selected st
         },
       },
       places: { Place },
-      SymbolPath: { FORWARD_CLOSED_ARROW: 1 },
-      Polyline: class {
-        line = document.createElement("span");
-        setMap(map: Canvas | null) {
-          this.line.dataset.arrow = "";
-          if (map) map.host.append(this.line);
-          else this.line.remove();
-        }
-      },
     };
     Object.assign(window, { google: { maps } });
     window.addEventListener("maps-online", () => {
@@ -122,17 +114,17 @@ test("daily map retries independently, follows filters and opens the selected st
   await expect(page.getByRole("button", { name: "Add to Trip" })).toBeEnabled();
   await page.evaluate(() => window.dispatchEvent(new Event("maps-online")));
   await map.getByText("Retry map").click();
-  await expect(map.locator(".trip-map-pin")).toHaveText(["1", "3"]);
-  await expect(map.locator("[data-arrow]")).toHaveCount(1);
-  await map.getByRole("button", { name: "Arrows" }).click();
-  await expect(map.locator("[data-arrow]")).toHaveCount(0);
-  await map.getByTitle("3. Pier").click();
+  await expect(map.locator(".trip-map-pin")).toHaveText(["", ""]);
+  await expect(map.locator('[data-kind="activity"]')).toHaveCount(1);
+  await expect(map.locator('[data-kind="restaurant"]')).toHaveCount(1);
+  await expect(map.getByText("Arrows")).toHaveCount(0);
+  await map.getByTitle("restaurant · Pier").click();
   await expect(map.getByText("last street")).toBeVisible();
   await expect(
     map.getByRole("link", { name: "Open in Google Maps" }),
   ).toHaveAttribute("href", /query_place_id=last/);
   await page.getByLabel("Filter by booking status").selectOption("booked");
-  await expect(map.locator(".trip-map-pin")).toHaveText(["1"]);
+  await expect(map.locator(".trip-map-pin")).toHaveCount(1);
   await expect(map.getByText("last street")).toHaveCount(0);
   await page
     .getByRole("group", { name: "Trip days" })
