@@ -1,6 +1,7 @@
 import { test, expect } from "vitest";
 import {
   gmailThread,
+  withinBookingLimits,
   sharedFields,
   filesOf,
   linkError,
@@ -44,4 +45,10 @@ test("the shared projection omits mail, legacy attachments and unshared values",
     link,
     files: [{ name: "QR", data: "public" }],
   });
+});
+
+test("booking limits apply to combined bytes and file count", () => {
+  expect(withinBookingLimits(50, 100_000_000)).toBe(true);
+  expect(withinBookingLimits(51, 1)).toBe(false);
+  expect(withinBookingLimits(1, 100_000_001)).toBe(false);
 });

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronLeft, EllipsisVertical } from "lucide-react";
 import { Button } from "../../components/ui/primitives";
+import { SharePanel } from "./share-panel";
 import { TripHeader } from "./new-trip";
 import { localDay, readFilter, type Trip } from "./model";
 
@@ -136,26 +137,9 @@ function Menu({ trip, back }: { trip: Trip; back: string }) {
         <EllipsisVertical size={17} />
       </summary>
       <div className="glass pop-in absolute right-0 mt-2 grid w-64 gap-2 rounded-3xl p-4 [&>*]:min-h-11">
-        <Button
-          variant="secondary"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                location.origin +
-                  "/trips/" +
-                  trip.id +
-                  "?date=" +
-                  (new URL(location.href).searchParams.get("date") ??
-                    trip.startDate),
-              );
-              setMessage("Link copied. Only existing members can open it.");
-            } catch {
-              setMessage("Copy the link from the address bar.");
-            }
-          }}
-        >
-          Copy member link
-        </Button>
+        {trip.owned && (
+          <SharePanel tripId={trip.id} refresh={() => location.reload()} />
+        )}
         <Button
           variant="secondary"
           className="text-red-800"

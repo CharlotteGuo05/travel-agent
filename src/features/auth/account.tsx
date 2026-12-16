@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Copy, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Button, Card } from "../../components/ui/primitives";
 
@@ -9,7 +9,13 @@ import { ProfileCard } from "../me/profile-card";
 import { MyTrips } from "../me/my-trips";
 import type { Profile } from "../me/profile";
 type AccountState = "checking" | "guest" | "member" | "offline";
-export function Account({ resume = false }: { resume?: boolean }) {
+export function Account({
+  resume = false,
+  join,
+}: {
+  resume?: boolean;
+  join?: ReactNode;
+}) {
   const router = useRouter();
   const [state, setState] = useState<AccountState>("checking");
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -102,7 +108,7 @@ export function Account({ resume = false }: { resume?: boolean }) {
   return (
     <div className="mx-auto grid max-w-md gap-4">
       <h1 className="text-[28px] leading-[34px] font-semibold tracking-tight">
-        Me
+        {join ? "Your account" : "Me"}
       </h1>
       <Card className="p-5">
         {state === "checking" && <p>Checking session…</p>}
@@ -152,48 +158,64 @@ export function Account({ resume = false }: { resume?: boolean }) {
         )}
         {state === "member" && profile && (
           <div className="grid gap-3">
-            <ProfileCard
-              profile={profile}
-              onExpired={reset}
-              onSave={(p) => {
-                setProfile(p);
-                setVisible("");
-                setMessage("Profile saved.");
-              }}
-            />
-            <h2 className="flex items-center gap-2 font-semibold">
-              <LockKeyhole size={16} />
-              Private UserID
-            </h2>
-            <p className="text-sm text-muted">
-              Keep this in a password manager. Lost UserIDs can’t be recovered
-              after signing out everywhere.
-            </p>
-            <div className="flex items-center gap-2 glass-pill rounded-xl bg-neutral-pill px-3 py-1">
-              <code className="min-w-0 flex-1 select-all text-sm wrap-anywhere">
-                {visible || "••••••••••••"}
-              </code>
-              <Button
-                variant="icon"
-                aria-label={visible ? "Hide UserID" : "Show UserID"}
-                disabled={busy}
-                onClick={() => {
-                  setMessage("");
-                  if (visible) setVisible("");
-                  else void submit("reveal");
-                }}
-              >
-                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-              </Button>
-            </div>
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() => (visible ? copy(visible) : submit("copy"))}
-            >
-              <Copy size={16} />
-              Copy UserID
-            </Button>
+            {join && (
+              <>
+                <p className="wrap-anywhere">Join as {profile.displayName}</p>
+                {visible && (
+                  <p className="text-sm text-muted">
+                    Your account is ready. Copy your private UserID from Me
+                    after joining.
+                  </p>
+                )}
+                {join}
+              </>
+            )}
+            {!join && (
+              <>
+                <ProfileCard
+                  profile={profile}
+                  onExpired={reset}
+                  onSave={(p) => {
+                    setProfile(p);
+                    setVisible("");
+                    setMessage("Profile saved.");
+                  }}
+                />
+                <h2 className="flex items-center gap-2 font-semibold">
+                  <LockKeyhole size={16} />
+                  Private UserID
+                </h2>
+                <p className="text-sm text-muted">
+                  Keep this in a password manager. Lost UserIDs can’t be
+                  recovered after signing out everywhere.
+                </p>
+                <div className="flex items-center gap-2 glass-pill rounded-xl bg-neutral-pill px-3 py-1">
+                  <code className="min-w-0 flex-1 select-all text-sm wrap-anywhere">
+                    {visible || "••••••••••••"}
+                  </code>
+                  <Button
+                    variant="icon"
+                    aria-label={visible ? "Hide UserID" : "Show UserID"}
+                    disabled={busy}
+                    onClick={() => {
+                      setMessage("");
+                      if (visible) setVisible("");
+                      else void submit("reveal");
+                    }}
+                  >
+                    {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </Button>
+                </div>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => (visible ? copy(visible) : submit("copy"))}
+                >
+                  <Copy size={16} />
+                  Copy UserID
+                </Button>
+              </>
+            )}
           </div>
         )}
         <p role="status" className="mt-3 text-sm text-muted empty:hidden">
@@ -207,7 +229,7 @@ export function Account({ resume = false }: { resume?: boolean }) {
               <Link href="/trips/new">Continue to Create Trip</Link>
             </Button>
           )}
-          <MyTrips />
+          {!join && <MyTrips />}
           <Button
             disabled={busy}
             variant="secondary"

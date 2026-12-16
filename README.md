@@ -58,7 +58,7 @@ See [database notes](supabase/README.md) for access rules, migration boundaries 
 
 Go to [Me](http://localhost:3000/me) to edit your display name and choose initials, a travel icon or a single emoji. Changes follow your account across devices. Only the active session can update its own profile. Display names are visible to companions, so keep credentials out of them.
 
-The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately. A public link alone does not add a Trip. Invitations are a separate feature.
+The server stores the icon identifier or Unicode emoji in the existing avatar_path field. No new migration is needed. My Trips shows owned Trips and explicit memberships separately.
 
 ## Trip List
 
@@ -69,13 +69,13 @@ Run `npm run db:up` after pulling changes to apply the cover, destination, draft
 
 - Covers accept one emoji or a JPEG, PNG or WebP under 4 MB. The server strips metadata and stores a scaled WebP (up to 800 px and 512 KiB) in PostgreSQL. Only owners and members may fetch it. No original upload is retained.
 - Day counts and filter boundaries use the destination calendar. A one-month filter from January 31 ends on the last day of February. Active Trips always remain visible. Past Trips appear under All trips.
-- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners can edit cities, dates and cover in place or delete a Trip immediately from the menu. Members can leave. Copying the member link does not grant access.
+- Creating a Trip opens its first day. Opening a saved Trip selects today, or the closest day in the Trip. Owners and Editors can edit cities, dates and cover in place. Only owners can delete a Trip. Members can leave.
 
 ## Trip Detail Page
 
 Click a day to update the selected date in the URL. Reload or copy the member link to open that day. Invalid dates fall back to the closest Trip day to today at the first destination. The header autosaves in place. Date edits must include both dates of every Trip Track.
 
-Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Members can comment and reply. Authors, editors and owners can toggle the status pill between Unresolved and Resolved. Replies stay with the comment. No Trip Track changes are involved.
+Open Comments beside the itinerary on desktop or in a bottom sheet on mobile. Members can comment and reply. Authors, editors and owners can toggle the status pill between Unresolved and Resolved. Authors and the Trip owner can delete comments and individual replies immediately. Deleting a thread also removes its replies. No Trip Track changes are involved.
 
 The gallery reads ordinary photos from existing Trip Track attachments, sorted by itinerary order. An attachment with only_me visibility is available only to its uploader while they still have access to the Trip. The server checks membership again for each image. Cover uploads continue to use the local database without extra configuration.
 
@@ -89,7 +89,7 @@ The editor retains input on failure. A repeated creation request uses the same I
 
 ### Booking files and Gmail
 
-Run `npm run db:up` to apply `20261215000700_booking_photos.sql` before starting the app. Keep USER_ID_KEY stable. Existing single-file bookings remain private. The encrypted per-user booking holds up to eight files (3 MB combined), confirmation number, HTTPS booking link and personal Gmail message link. Deleting the Track cascades to bookings and gallery handles.
+Run `npm run db:up` to apply migrations through `20261216000100_booking_files.sql` before starting the app. Keep USER_ID_KEY stable. Existing single-file bookings remain private. The encrypted per-user booking holds up to 50 files (100 MB combined per traveler per Trip Track), confirmation number, HTTPS booking link and personal Gmail message link. New files upload in 2 MB chunks on save. PostgreSQL stores encrypted chunks separately and streams downloads after checking membership and visibility. Unfinished uploads expire after 24 hours and are cleaned up on subsequent uploads. Legacy inline files remain readable. Verify streaming and response sizes on the deployment host. Deleting the Track cascades to bookings and gallery handles.
 
 From Booking details, attach PDFs or images. Label images as Ticket, QR code or Photo. Only explicitly labeled photos appear in the gallery. Only me is the default. Select Only me or Trip members side by side. The blue pill shows the active choice for each item. Anyone with a downloaded copy can keep it. Removing membership blocks new requests. Attachments here are uploaded separately, never read from Gmail.
 
@@ -116,3 +116,10 @@ Each flight has one card on departure day. The timeline marks both local times. 
 PR #9 uses a pure white canvas, translucent relief on widgets, soft blue actions and distinct blue tones for Booked and Pending. Booking references and ticket media keep opaque backing. Reduced motion, reduced transparency, forced colors and browsers without backdrop filtering have fallbacks.
 
 Show weather requests a 16-day forecast from [Open-Meteo](https://open-meteo.com/) for each saved Trip city when the selected day is within the local forecast window. Daily lows and highs use °C. The browser sends city coordinates and time zone without cookies, referrer, trip dates, accounts or booking data. The provider receives the browser IP. Results stay in component memory while open. Switching dates reuses the forecast. Older trips and distant dates get no invented readings. The Trip has a list of destinations but no per-day city assignments, so every saved city is shown. This integration uses the free noncommercial service for private testing. Check [terms and attribution](https://open-meteo.com/en/terms) before commercial deployment.
+
+## Sharing and collaboration
+
+Run `npm run db:up` to apply `20261215000800_trip_access.sql` before starting the app. The migration adds random management handles for links, invitations and memberships. Keep APP_ORIGIN aligned with the deployment origin.
+
+- **Trip options → Share** copies one single-use Editor invitation. If clipboard access fails, select and copy the displayed URL. Send it privately. Recipients sign in or create an account and tap Join Trip. They can edit Trip details and Trip Tracks, comment and see explicitly shared bookings.
+- **Trip options → Members** lets the owner revoke unused invitations, remove members or change existing roles. Viewers can read shared bookings and comment. Only token digests are stored. Redact invitation paths from hosting logs and analytics.

@@ -1,3 +1,4 @@
+import { download } from "./booking-files";
 import "server-only";
 import { database } from "./database";
 import { result } from "./auth";
@@ -38,6 +39,11 @@ export async function galleryPhoto(
     const file = decryptBooking(item.payload, item.track_id, item.user_id)
       .files?.[item.position];
     if (file?.kind !== "photo" || (!item.own && !file.shared)) return missing();
+    if (file.mime) {
+      const response = await download(hash, id, file.data.split("/").pop()!);
+      if (!response.ok) return missing();
+      return imageResponse(Buffer.from(await response.arrayBuffer()));
+    }
     return imageResponse(Buffer.from(file.data.split(",")[1], "base64"));
   }
   const { rows } = await database().query(

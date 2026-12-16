@@ -1,5 +1,12 @@
 import { Paperclip, LockKeyhole } from "lucide-react";
-import { filesOf, isMailHost, type Booking, type BookingFile } from "./booking";
+import {
+  withinBookingLimits,
+  fileLimitLabel,
+  filesOf,
+  isMailHost,
+  type Booking,
+  type BookingFile,
+} from "./booking";
 
 function Visibility({
   label,
@@ -30,30 +37,14 @@ function Visibility({
     </div>
   );
 }
-function read(file: File) {
-  return new Promise<BookingFile>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      resolve({
-        name: file.name,
-        data: String(reader.result),
-        kind: "ticket",
-        shared: false,
-      });
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
 export function BookingFields({
   booking,
   setBooking,
-  setSaving,
   setMessage,
   input,
 }: {
   booking: Booking;
   setBooking: (b: Booking) => void;
-  setSaving: (v: boolean) => void;
   setMessage: (v: string) => void;
   input: string;
 }) {
@@ -64,17 +55,20 @@ export function BookingFields({
   function update(i: number, patch: Partial<BookingFile>) {
     replace(files.map((file, j) => (i === j ? { ...file, ...patch } : file)));
   }
-  async function add(items: File[]) {
+  function add(items: File[]) {
     if (!items.length) return;
     const size = files.reduce(
       (n, f) =>
         n +
-        Math.floor((f.data.split(",")[1].replace(/=+$/, "").length * 3) / 4),
+        (f.size ??
+          Math.floor((f.data.split(",")[1].replace(/=+$/, "").length * 3) / 4)),
       0,
     );
     if (
-      files.length + items.length > 8 ||
-      size + items.reduce((n, f) => n + f.size, 0) > 3000000 ||
+      !withinBookingLimits(
+        files.length + items.length,
+        size + items.reduce((n, f) => n + f.size, 0),
+      ) ||
       items.some(
         (f) =>
           !f.size ||
@@ -86,18 +80,20 @@ export function BookingFields({
           ].includes(f.type),
       )
     )
-      return setMessage(
-        "Choose up to 8 PDFs, JPEGs, PNGs or WebPs, 3 MB total.",
-      );
+      return setMessage("Choose PDFs, JPEGs, PNGs or WebPs. " + fileLimitLabel);
     setMessage("");
-    setSaving(true);
-    try {
-      replace([...files, ...(await Promise.all(items.map(read)))]);
-    } catch {
-      setMessage("Could not read file.");
-    } finally {
-      setSaving(false);
-    }
+    replace([
+      ...files,
+      ...items.map((source): BookingFile => ({
+        source,
+        data: crypto.randomUUID(),
+        size: source.size,
+        mime: source.type,
+        name: source.name,
+        kind: "ticket",
+        shared: false,
+      })),
+    ]);
   }
   return (
     <>
@@ -184,7 +180,7 @@ export function BookingFields({
         />
       </label>
       <p className="text-xs text-muted">
-        Up to 8 files · 3 MB total. Only photos appear in the cover gallery.
+        {fileLimitLabel} Only photos appear in the cover gallery.
       </p>
       {files.map((file, i) => (
         <div
@@ -198,7 +194,8 @@ export function BookingFields({
           >
             Remove {file.name}
           </button>
-          {file.data.startsWith("data:image/") && (
+          {(file.mime?.startsWith("image/") ||
+            file.data.startsWith("data:image/")) && (
             <select
               aria-label={"Type of " + file.name}
               value={file.kind ?? "ticket"}

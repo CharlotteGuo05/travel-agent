@@ -128,6 +128,26 @@ function BookingDetails({ path }: { path: string }) {
     </>
   );
 }
+function LazyFile({
+  file,
+  first,
+}: {
+  file: NonNullable<Booking["file"]>;
+  first: boolean;
+}) {
+  const [open, setOpen] = useState(first);
+  if (!open)
+    return (
+      <button
+        type="button"
+        className="glass-pill min-h-11 rounded-xl px-3 text-left wrap-anywhere"
+        onClick={() => setOpen(true)}
+      >
+        View {file.name}
+      </button>
+    );
+  return <FileView file={file} />;
+}
 function FileView({ file }: { file: NonNullable<Booking["file"]> }) {
   const [pdf, setPdf] = useState<string>();
   const isPdf = file.data.startsWith("data:application/pdf;");
@@ -145,6 +165,8 @@ function FileView({ file }: { file: NonNullable<Booking["file"]> }) {
       URL.revokeObjectURL(url);
     };
   }, [file.data, isPdf]);
+  if (file.mime === "application/pdf")
+    return <Attachment file={file} pdf={file.data} />;
   if (isPdf && !pdf) return null;
   return <Attachment file={file} pdf={pdf} />;
 }
@@ -178,7 +200,7 @@ function Details({ data }: { data: Booking }) {
         </a>
       )}
       {filesOf(data).map((file, i) => (
-        <FileView key={i} file={file} />
+        <LazyFile key={i} file={file} first={i === 0} />
       ))}
     </>
   );

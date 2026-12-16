@@ -1,3 +1,4 @@
+import { bookingFile } from "./booking-files";
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveDestinations } from "./places";
@@ -12,6 +13,7 @@ import { settings, result, withSession } from "./auth";
 import { digest, isToken } from "./credentials";
 import { validateTrip } from "../../features/trip/model";
 
+const canEdit = `(t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor'))`;
 const access = `(t.owner_id=s.user_id or exists (
  select 1 from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id))`;
 const validSession = `s.token_hash=$1 and s.revoked_at is null and s.expires_at>now()`;
@@ -79,7 +81,7 @@ async function save(request: NextRequest, hash: Buffer, id?: string) {
   if (id) {
     const { rows } = await database().query(
       `select x.title from travel.trip_tracks x join travel.trips t on x.trip_id=t.id join travel.sessions s on ${validSession}
-where t.id=$2 and t.owner_id=s.user_id and (x.local_date not between $3::date and $4::date or x.end_date not between $3::date and $4::date) order by x.local_date`,
+where t.id=$2 and ${canEdit} and (x.local_date not between $3::date and $4::date or x.end_date not between $3::date and $4::date) order by x.local_date`,
       [hash, id, input.startDate, input.endDate],
     );
     if (rows.length)
@@ -96,7 +98,7 @@ where t.id=$2 and t.owner_id=s.user_id and (x.local_date not between $3::date an
     id
       ? `update travel.trips t set city=case when $12 then t.city else $2 end,country=case when $12 then t.country else $3 end,start_date=$4,end_date=$5,time_zone=case when $12 then t.time_zone else $6 end,cover_emoji=$7,
 cover_image=case when $11::boolean then t.cover_image else $8::bytea end,destinations=$9::jsonb
-from travel.sessions s where ${validSession} and t.owner_id=s.user_id and t.id=$10 returning t.id`
+from travel.sessions s where ${validSession} and ${canEdit} and t.id=$10 returning t.id`
       : `insert into travel.trips (owner_id,city,country,start_date,end_date,time_zone,cover_emoji,cover_image,destinations)
  select s.user_id,$2,$3,$4,$5,$6,$7,$8,$9::jsonb from travel.sessions s where ${validSession}
  returning id`,
@@ -129,7 +131,7 @@ export async function tripRequest(
   request: NextRequest,
   id?: string,
   cover = false,
-  mode?: "discussion" | "gallery" | "tracks" | "flight" | "places",
+  mode?: "files" | "discussion" | "gallery" | "tracks" | "flight" | "places",
   trackId?: string,
 ) {
   try {
@@ -146,6 +148,8 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "files" && trackId)
+      return await bookingFile(request, hash, id, trackId);
     if (id && mode === "places") {
       const data = await request.json().catch(() => null);
       const lookupZone =
@@ -159,7 +163,7 @@ export async function tripRequest(
       )
         return result({ error: "Invalid location." }, 422);
       const access = await database().query(
-        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor'))`,
+        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and ${canEdit}`,
         [hash, id],
       );
       if (!access.rowCount) return result({ error: "Trip unavailable." }, 403);
@@ -174,7 +178,7 @@ export async function tripRequest(
       )
         return result({ error: "Check your flight number and date." }, 422);
       const allowed = await database().query(
-        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and $3::date between t.start_date and t.end_date and (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor'))`,
+        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and $3::date between t.start_date and t.end_date and ${canEdit}`,
         [hash, id, data.date],
       );
       if (!allowed.rowCount) return result({ error: "Trip unavailable." }, 403);
@@ -247,7 +251,7 @@ export async function tripRequest(
    id
      ? `${galleryIndex} as gallery,
  (select count(*)::int from travel.threads h where h.trip_id=t.id and h.resolution is null) as "openCount",
- (t.owner_id=s.user_id or exists(select from travel.trip_members m where m.trip_id=t.id and m.user_id=s.user_id and m.role='editor')) as "canEditTracks",
+ ${canEdit} as "canEditTracks",
  coalesce((select json_agg(${trackJSON} order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks,`
      : ""
  }

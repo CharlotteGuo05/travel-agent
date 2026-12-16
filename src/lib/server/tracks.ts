@@ -1,3 +1,5 @@
+import { attachFiles } from "./booking-files";
+import { filesOf } from "../../features/trip/booking";
 import "server-only";
 import type { NextRequest } from "next/server";
 import {
@@ -5,6 +7,7 @@ import {
   validateTrack,
   type Fields,
 } from "../../features/trip/track";
+import { fileLimitLabel } from "../../features/trip/booking";
 import { validDate } from "../../features/trip/model";
 import { validBooking, readBooking, writeBooking } from "./booking";
 import { galleryIndex } from "./gallery";
@@ -122,8 +125,7 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     if (data.booking !== undefined && !validBooking(data.booking))
       return result(
         {
-          error:
-            "Check your links and files. Use up to 8 PDFs or images, 3 MB total.",
+          error: "Check your links and files. " + fileLimitLabel,
         },
         422,
       );
@@ -208,6 +210,20 @@ select (a at time zone $5) at time zone $5 <> a as gap,
         : `insert into travel.trip_tracks as x (trip_id,id,${columns}) values ($1,$2,${values}) returning ${trackJSON} as item`,
       trackId ? [...params, data.version] : params,
     );
+    if (
+      data.booking !== undefined &&
+      !(await attachFiles(
+        client,
+        tripId,
+        saved.item.id,
+        access.user_id,
+        filesOf(data.booking),
+      ))
+    )
+      return result(
+        { error: "Attachment unavailable. Select the files again." },
+        422,
+      );
     if (data.booking !== undefined)
       await writeBooking(client, saved.item.id, access.user_id, data.booking);
     return complete(saved.item, trackId ? 200 : 201);
@@ -215,7 +231,7 @@ select (a at time zone $5) at time zone $5 <> a as gap,
   try {
     await client.query("begin");
     const response = await run();
-    await client.query("commit");
+    await client.query(response.ok ? "commit" : "rollback");
     return response;
   } catch (error) {
     await client.query("rollback");

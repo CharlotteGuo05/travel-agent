@@ -316,7 +316,8 @@ export function TripHeader({
   const [filter, setFilter] = useState("all");
   const [choice, setChoice] = useState(date);
   const today = localDay(trip.timeZone, new Date());
-  const { startDate: start, endDate: end, destinations: cities, owned } = trip;
+  const { startDate: start, endDate: end, destinations: cities } = trip;
+  const editable = trip.owned || !!trip.canEditTracks;
   const nights = dayDiff(start, end);
   const selected =
     choice && validDate(choice) && choice >= start && choice <= end
@@ -446,7 +447,7 @@ export function TripHeader({
                 key={(city?.cityId ?? "empty") + "-" + i}
               >
                 <div className="min-w-0 flex-1">
-                  {owned ? (
+                  {editable ? (
                     <CityDropdown
                       city={city}
                       legacy={legacy}
@@ -464,7 +465,7 @@ export function TripHeader({
                     </p>
                   )}
                 </div>
-                {owned && i > 0 && city && (
+                {editable && i > 0 && city && (
                   <button
                     className="grid size-11 place-items-center"
                     aria-label={"Move city " + (i + 1) + " up"}
@@ -478,7 +479,7 @@ export function TripHeader({
                     <ArrowUp size={15} />
                   </button>
                 )}
-                {owned && (cities.length > 1 || (!city && extra)) && (
+                {editable && (cities.length > 1 || (!city && extra)) && (
                   <button
                     className="grid size-11 place-items-center"
                     aria-label={"Remove city " + (i + 1)}
@@ -493,7 +494,7 @@ export function TripHeader({
                 )}
               </div>
             ))}
-            {owned && cities.length > 0 && !extra && (
+            {editable && cities.length > 0 && !extra && (
               <button
                 className="min-h-11 text-label text-accent hover:underline"
                 onClick={() => setExtra(true)}
@@ -527,7 +528,7 @@ export function TripHeader({
               return (
                 <span key={i} className="inline-flex min-h-11 items-center">
                   {i ? " – " : ""}
-                  {owned ? (
+                  {editable ? (
                     <DatePicker
                       label={label}
                       value={day}
@@ -606,12 +607,7 @@ export function TripHeader({
         }}
         tripId={initial.id}
         zone={trip.timeZone}
-        editable={
-          !!initial.id &&
-          !pending &&
-          !problem &&
-          (owned || !!trip.canEditTracks)
-        }
+        editable={!!initial.id && !pending && !problem && editable}
         filter={filter}
         setFilter={setFilter}
         start={start}

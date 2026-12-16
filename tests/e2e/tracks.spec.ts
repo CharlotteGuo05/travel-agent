@@ -10,7 +10,7 @@ import {
 } from "../../src/lib/server/credentials";
 
 // Isolate editor fixtures from the rate-limited sign-up tests.
-async function fixtureAccounts() {
+async function fixtureAccounts(count = 2) {
   const { DATABASE_URL, USER_ID_KEY } = parseEnv(
     readFileSync(".env.local", "utf8"),
   );
@@ -26,7 +26,7 @@ async function fixtureAccounts() {
   await db.connect();
   try {
     const accounts = [];
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < count; i++) {
       const userId = issueToken();
       const { rows } = await db.query(
         "insert into travel.users(user_id_hash,user_id_ciphertext) values ($1,$2) returning id",
@@ -429,6 +429,12 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     expect(JSON.stringify(shared)).not.toMatch(
       /TEST123|EXAMPLE12345|mail.google|private.png|example.org/,
     );
+    const fileUrl = shared.sharedBookings[0].files[0].data;
+    expect(fileUrl).toContain("/files/");
+    expect(await (await request.get(fileUrl)).text()).toBe("%PDF-1.4 test");
+    const privateFile = (await (await client.get(preview)).json()).files[3]
+      .data;
+    expect((await request.get(privateFile)).status()).toBe(404);
     const tripPath = "/api/trips/" + id;
     const { gallery } = await (await request.get(tripPath)).json();
     expect(gallery).toHaveLength(1);
@@ -450,6 +456,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     );
     expect((await request.get(preview)).status()).toBe(404);
     expect((await request.get(photo)).status()).toBe(404);
+    expect((await request.get(fileUrl)).status()).toBe(404);
   } finally {
     await db.end();
   }
@@ -467,8 +474,297 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await page
     .getByRole("button", { name: "Edit Departure Updated flight" })
     .click();
+  const beforeDelete = (await (await client.get(preview)).json()).files[0].data;
   await dialog.getByRole("button", { name: "Delete Trip Track" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Updated flight")).toHaveCount(0);
+  expect((await client.get(beforeDelete)).status()).toBe(404);
   expect((await (await client.get(endpoint)).json()).tracks).toHaveLength(3);
+});
+
+test("one-click Editor invites, comment permissions, access changes and conflict protection", async ({
+  page,
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  const [owner, friend, second] = await fixtureAccounts(3);
+  const headers = { Origin: baseURL! };
+  const client = page.request;
+  const guest = await browser.newPage({ baseURL });
+  try {
+    expect(
+      (
+        await client.post("/api/sessions", {
+          headers,
+          data: { userId: owner.userId },
+        })
+      ).status(),
+    ).toBe(200);
+    const trip = await client.post("/api/trips", {
+      headers,
+      multipart: {
+        destinations: JSON.stringify([
+          { cityId: 5419384, countryCode: "US", timeZone: "America/Denver" },
+        ]),
+        startDate: "2027-04-01",
+        endDate: "2027-04-02",
+      },
+    });
+    const { id } = await trip.json();
+    const base = "/api/trips/" + id;
+    const seed = {
+      id: crypto.randomUUID(),
+      kind: "activity",
+      title: "Museum",
+      date: "2027-04-01",
+      timeZone: "America/Denver",
+      status: "booked",
+      location: "Denver",
+      notes: "Private notes",
+      bring: "Private bag",
+      booking: {
+        files: [
+          {
+            name: "large.pdf",
+            data:
+              "data:application/pdf;base64," +
+              Buffer.from("%PDF-1.4" + "x".repeat(3_200_000)).toString(
+                "base64",
+              ),
+          },
+          ...Array.from({ length: 48 }, (_, i) => ({
+            name: i + ".pdf",
+            data: "data:application/pdf;base64,JVBERi0xLjQ=",
+          })),
+          {
+            name: "last.png",
+            kind: "photo",
+            data: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+          },
+        ],
+        confirmation: "TICKET123",
+        shareConfirmation: true,
+        link: "https://example.org/private",
+        gmail: "https://mail.google.com/mail/u/0/#inbox/SECRET12345",
+      },
+    };
+    const created = await client.post(base + "/tracks", {
+      headers,
+      data: seed,
+    });
+    expect(created.status()).toBe(201);
+    const { item } = await created.json();
+    const track = base + "/tracks/" + item.id;
+    const savedFiles = (await (await client.get(track + "?preview=1")).json())
+      .files;
+    expect(savedFiles).toHaveLength(50);
+    expect(savedFiles[0].data.length).toBeGreaterThan(4_100_000);
+    expect(savedFiles[49].name).toBe("last.png");
+    await page.goto("/trips/" + id);
+    if (test.info().project.name === "desktop") {
+      test.setTimeout(180000);
+      const filePath = base + "/files/" + crypto.randomUUID();
+      const big = {
+        ...seed,
+        id: crypto.randomUUID(),
+        title: "Large ticket",
+        booking: {
+          ...seed.booking,
+          files: [
+            {
+              data: filePath,
+              size: 100_000_000,
+              mime: "application/pdf",
+              name: "ticket.pdf",
+            },
+          ],
+        },
+      };
+      const upload = async (part: number) => {
+        const bytes = Buffer.alloc(2_000_000, part);
+        if (!part) bytes.write("%PDF-1.4");
+        const r = await client.put(filePath, {
+          headers: {
+            ...headers,
+            "Content-Type": "application/pdf",
+            "X-File-Size": "100000000",
+            "X-File-Part": String(part),
+          },
+          data: bytes,
+        });
+        expect(r.status()).toBe(200);
+        await r.dispose();
+      };
+      await upload(0);
+      expect(
+        (await client.post(base + "/tracks", { headers, data: big })).status(),
+      ).toBe(422);
+      for (let i = 1; i < 50; i++) await upload(i);
+      expect(
+        (await client.post(base + "/tracks", { headers, data: big })).status(),
+      ).toBe(201);
+      const sizes = await page.evaluate(async (path) => {
+        const response = await fetch(path);
+        const reader = response.body!.getReader();
+        let n = 0,
+          last = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          n += value.length;
+          last = value[value.length - 1];
+        }
+        return [n, last];
+      }, filePath);
+      expect(sizes).toEqual([100_000_000, 49]);
+    }
+    await page.getByLabel("Trip options").click();
+    await expect(page.getByText("Copy member link")).toHaveCount(0);
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const input = page.getByLabel("Invite link", { exact: true });
+    await expect(input).toBeVisible();
+    const join = { path: new URL(await input.inputValue()).pathname };
+    expect(join.path).toMatch(/^\/join\//);
+    const previewPath = (path: string) =>
+      "/api/invitations/" + path.split("/").pop();
+    const api = previewPath(join.path);
+    const preview = await request.get(api);
+    expect(preview.headers()["cache-control"]).toContain("no-store");
+    expect((await preview.json()).role).toBe("editor");
+    expect(await preview.text()).not.toMatch(/Museum|TICKET123|SECRET12345/);
+    expect((await client.post(base + "/shares", { headers })).status()).toBe(
+      404,
+    );
+    const links = base + "/members";
+    const list = async () => (await client.get(links)).json();
+    expect((await list()).links).toHaveLength(1);
+    const invite = async () =>
+      (
+        await client.post(base + "/invitations", {
+          headers,
+          data: { role: "viewer" },
+        })
+      ).json();
+    const revoked = await invite();
+    await client.delete(base + "/invitations/" + revoked.handle, { headers });
+    const redeem = (who: typeof client, path: string) =>
+      who.post("/api/invitations/redeem", {
+        headers,
+        data: { token: path.split("/").pop() },
+      });
+    expect((await request.get(previewPath(revoked.path))).status()).toBe(404);
+    await guest.goto(join.path);
+    await guest.getByLabel("UserID", { exact: true }).fill(friend.userId);
+    await guest.getByRole("button", { name: "Sign in" }).click();
+    await expect(
+      guest.getByRole("button", { name: "Join Trip" }),
+    ).toBeVisible();
+    expect((await guest.request.get(base)).status()).toBe(404);
+    await guest.getByRole("button", { name: "Join Trip" }).click();
+    await expect(guest).toHaveURL(new RegExp("/trips/" + id));
+    const viewer = guest.request;
+    expect((await viewer.get(links)).status()).toBe(403);
+    expect(
+      (await viewer.post(base + "/invitations", { headers })).status(),
+    ).toBe(403);
+    const booking = await (await viewer.get(track + "?preview=1")).json();
+    expect(booking.gmailRestricted).toBe(true);
+    expect(booking.sharedBookings[0].confirmation).toBe("TICKET123");
+    expect(JSON.stringify(booking)).not.toContain("SECRET12345");
+    const members = await list();
+    expect(JSON.stringify(members)).not.toContain(friend.id);
+    const member = links + "/" + members.members[0].handle;
+    expect(members.members[0].role).toBe("editor");
+    const discussion = base + "/discussion";
+    const post = async (who: typeof client, data: Record<string, string>) =>
+      who.post(discussion, { headers, data });
+    expect(
+      (await post(client, { action: "note", body: "Meeting point?" })).status(),
+    ).toBe(201);
+    const thread = async () =>
+      (await (await viewer.get(discussion)).json()).threads[0];
+    const root = await thread();
+    expect(root.deletable).toBe(false);
+    expect(
+      (await post(viewer, { action: "delete", thread: root.id })).ok(),
+    ).toBe(false);
+    expect(
+      (
+        await post(viewer, { action: "reply", thread: root.id, body: "Lobby" })
+      ).status(),
+    ).toBe(201);
+    const reply = (await thread()).replies[0];
+    expect(
+      (
+        await post(viewer, {
+          action: "deleteReply",
+          thread: root.id,
+          reply: reply.id,
+        })
+      ).ok(),
+    ).toBe(true);
+    expect((await thread()).replies).toHaveLength(0);
+    await post(viewer, { action: "reply", thread: root.id, body: "Entrance" });
+    expect(
+      (await post(client, { action: "delete", thread: root.id })).ok(),
+    ).toBe(true);
+    expect(await thread()).toBeUndefined();
+    const editHeader = () =>
+      viewer.patch(base, {
+        headers,
+        multipart: {
+          destinations: JSON.stringify([
+            { cityId: 5419384, countryCode: "US", timeZone: "America/Denver" },
+          ]),
+          startDate: "2027-04-01",
+          endDate: "2027-04-03",
+        },
+      });
+    expect((await editHeader()).ok()).toBe(true);
+    expect(
+      (
+        await viewer.patch(track, {
+          headers,
+          data: { ...item, title: "New museum" },
+        })
+      ).ok(),
+    ).toBeTruthy();
+    expect((await client.patch(track, { headers, data: item })).status()).toBe(
+      409,
+    );
+    expect(
+      (await client.patch(member, { headers, data: { role: "viewer" } })).ok(),
+    ).toBe(true);
+    expect((await editHeader()).ok()).toBe(false);
+    expect((await viewer.patch(track, { headers, data: item })).status()).toBe(
+      403,
+    );
+    expect((await viewer.delete(member, { headers })).status()).toBe(403);
+    expect((await client.delete(member, { headers })).ok()).toBeTruthy();
+    expect((await viewer.get(track + "?preview=1")).status()).toBe(404);
+    expect((await redeem(viewer, revoked.path)).status()).toBe(404);
+    expect((await redeem(viewer, join.path)).status()).toBe(404);
+    expect(
+      (
+        await request.post("/api/sessions", {
+          headers,
+          data: { userId: second.userId },
+        })
+      ).status(),
+    ).toBe(200);
+    const single = await invite();
+    const results = await Promise.all([
+      redeem(request, single.path),
+      redeem(viewer, single.path),
+    ]);
+    expect(results.map((r) => r.status()).sort()).toEqual([200, 404]);
+    expect((await list()).members).toHaveLength(1);
+  } finally {
+    await guest.close();
+  }
 });
