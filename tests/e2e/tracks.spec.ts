@@ -564,7 +564,9 @@ test("one-click Editor invites, comment permissions, access changes and conflict
     await expect(input).toBeVisible();
     const join = { path: new URL(await input.inputValue()).pathname };
     expect(join.path).toMatch(/^\/join\//);
-    const api = "/api" + join.path;
+    const previewPath = (path: string) =>
+      "/api/invitations/" + path.split("/").pop();
+    const api = previewPath(join.path);
     const preview = await request.get(api);
     expect(preview.headers()["cache-control"]).toContain("no-store");
     expect((await preview.json()).role).toBe("editor");
@@ -589,7 +591,7 @@ test("one-click Editor invites, comment permissions, access changes and conflict
         headers,
         data: { token: path.split("/").pop() },
       });
-    expect((await request.get("/api" + revoked.path)).status()).toBe(404);
+    expect((await request.get(previewPath(revoked.path))).status()).toBe(404);
     await guest.goto(join.path);
     await guest.getByLabel("UserID", { exact: true }).fill(friend.userId);
     await guest.getByRole("button", { name: "Sign in" }).click();
