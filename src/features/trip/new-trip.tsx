@@ -72,10 +72,15 @@ function Days({
   const events = timelineForDay(tracks, selected, filter);
   const stops = mapStops(events);
   const items = timelineRows(events);
+  const numbers = new Map(
+    stops.map(({ number }) => {
+      const { track, ending } = events[number - 1];
+      return [track.id + (ending ? "-end" : ""), number];
+    }),
+  );
   function badge(track: TrackSummary, ending: boolean) {
-    const n =
-      events.findIndex((e) => e.track === track && e.ending === ending) + 1;
-    return stops.some((stop) => stop.number === n) ? (
+    const n = numbers.get(track.id + (ending ? "-end" : ""));
+    return n ? (
       <span
         aria-label={"Map stop " + n}
         className="mb-1 grid size-5 place-items-center rounded-full bg-mint text-[11px] font-semibold text-accent"

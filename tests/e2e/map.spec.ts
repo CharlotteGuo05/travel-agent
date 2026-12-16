@@ -111,20 +111,16 @@ test("daily map retries independently, follows filters and opens the selected st
         }
       },
     };
-    Object.assign(window, {
-      google: { maps },
-      enableMap: () => {
-        fail = false;
-      },
+    Object.assign(window, { google: { maps } });
+    window.addEventListener("maps-online", () => {
+      fail = false;
     });
   });
   await page.goto("/trips/demo?date=" + date);
   const map = page.getByRole("region", { name: "Trip map" });
   await expect(map.getByText("Map unavailable.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to Trip" })).toBeEnabled();
-  await page.evaluate(() =>
-    (window as Window & { enableMap: () => void }).enableMap(),
-  );
+  await page.evaluate(() => window.dispatchEvent(new Event("maps-online")));
   await map.getByText("Retry map").click();
   await expect(map.locator(".trip-map-pin")).toHaveText(["1", "3"]);
   await expect(map.locator("[data-arrow]")).toHaveCount(1);
