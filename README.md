@@ -116,3 +116,12 @@ Each flight has one card on departure day. The timeline marks both local times. 
 PR #9 uses a pure white canvas, translucent relief on widgets, soft blue actions and distinct blue tones for Booked and Pending. Booking references and ticket media keep opaque backing. Reduced motion, reduced transparency, forced colors and browsers without backdrop filtering have fallbacks.
 
 Show weather requests a 16-day forecast from [Open-Meteo](https://open-meteo.com/) for each saved Trip city when the selected day is within the local forecast window. Daily lows and highs use °C. The browser sends city coordinates and time zone without cookies, referrer, trip dates, accounts or booking data. The provider receives the browser IP. Results stay in component memory while open. Switching dates reuses the forecast. Older trips and distant dates get no invented readings. The Trip has a list of destinations but no per-day city assignments, so every saved city is shown. This integration uses the free noncommercial service for private testing. Check [terms and attribution](https://open-meteo.com/en/terms) before commercial deployment.
+
+## Sharing and collaboration
+
+Run `npm run db:up` to apply `20261215000800_trip_access.sql` before starting the app. The migration adds random management handles for links, invitations and memberships. Keep APP_ORIGIN aligned with the deployment origin.
+
+- **Trip options → Share → Create view link** shows the public preview. Check titles and locations before copying. Anyone with the URL can view current dates, locations and itinerary times until revoked. The public query excludes people, comments, notes, packing lists, images and booking details even if signed in. Open my trip checks membership separately.
+- **Create invite link** issues a one-use Viewer or Editor invitation. Send it privately. Recipients sign in or create an account and tap Join Trip. Signing in alone does not consume the invitation. A Viewer can comment and read explicitly shared items. Editors can also change Trip Tracks. Only the owner manages access and Trip details.
+- Copy each URL immediately. Only token digests are stored. Revoke active links under Share. Revoking a view link does not remove members. Change roles or remove travelers under Trip members. Existing members can leave from Trip options. Removing access blocks subsequent requests, but cannot erase copies already viewed or downloaded.
+- Treat both link types as secrets. Redact URL paths in hosting logs and analytics. No invitation email is sent.

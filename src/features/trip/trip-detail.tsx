@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronLeft, EllipsisVertical } from "lucide-react";
 import { Button } from "../../components/ui/primitives";
+import { SharePanel } from "./share-panel";
 import { TripHeader } from "./new-trip";
 import { localDay, readFilter, type Trip } from "./model";
 
@@ -136,6 +137,9 @@ function Menu({ trip, back }: { trip: Trip; back: string }) {
         <EllipsisVertical size={17} />
       </summary>
       <div className="glass pop-in absolute right-0 mt-2 grid w-64 gap-2 rounded-3xl p-4 [&>*]:min-h-11">
+        {trip.owned && (
+          <SharePanel tripId={trip.id} refresh={() => location.reload()} />
+        )}
         <Button
           variant="secondary"
           onClick={async () => {
