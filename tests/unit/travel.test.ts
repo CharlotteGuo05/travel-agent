@@ -1,7 +1,11 @@
 import { test, expect, vi, afterEach } from "vitest";
 import { blankTrack } from "../../src/features/trip/track";
 import { dayPlan } from "../../src/features/map/stops";
-import { routeBefore, margin } from "../../src/features/map/travel";
+import {
+  routeBefore,
+  margin,
+  travelDuration,
+} from "../../src/features/map/travel";
 import { travelTimes } from "../../src/lib/server/routes";
 vi.mock("server-only", () => ({}));
 const day = "2027-01-05";
@@ -122,4 +126,16 @@ test("reuse the Places key and expose only known provider codes", async () => {
   expect(JSON.stringify(data)).not.toMatch(
     /test-places-key|private provider message/,
   );
+});
+
+test("travel times and buffers use hours above 60 minutes", () => {
+  expect([59, 60, 61, 75, 120].map(travelDuration)).toEqual([
+    "59 min",
+    "60 min",
+    "1 hr 1 min",
+    "1 hr 15 min",
+    "2 hr",
+  ]);
+  expect(margin(0, 4500)).toBe("1 hr 15 min late");
+  expect(margin(8400, 1200)).toBe("2 hr to spare");
 });

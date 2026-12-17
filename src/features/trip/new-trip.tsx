@@ -204,9 +204,9 @@ function Days({
             return (
               <Fragment key={id}>
                 {leg && (
-                  <li className="min-w-0 sm:ml-16">
+                  <li className="-my-4 ml-16 min-w-0 border-l border-dashed border-line py-3 pl-4">
                     {leg === "missing" ? (
-                      <span className="block text-center text-xs text-muted">
+                      <span className="block text-xs text-muted">
                         Location needed
                       </span>
                     ) : (

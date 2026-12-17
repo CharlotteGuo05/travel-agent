@@ -38,12 +38,19 @@ export function routeBefore(
     gap: end != null && b.instant != null ? b.instant - end : undefined,
   };
 }
+export function travelDuration(minutes: number) {
+  if (minutes <= 60) return minutes + " min";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours + " hr" + (rest ? " " + rest + " min" : "");
+}
 export function margin(gap: number | undefined, seconds: number) {
   if (gap == null) return "";
   const remaining = gap - seconds;
-  if (remaining < 0) return Math.ceil(-remaining / 60) + " min late";
+  if (remaining < 0)
+    return travelDuration(Math.ceil(-remaining / 60)) + " late";
   if (remaining < 60) return "Just in time";
-  return Math.floor(remaining / 60) + " min to spare";
+  return travelDuration(Math.floor(remaining / 60)) + " to spare";
 }
 export function directions(from: Located, to: Located, mode: Mode) {
   const params = new URLSearchParams({
