@@ -1,6 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Footprints, TrainFront, Car, Navigation } from "lucide-react";
+import {
+  Check,
+  PersonWalking,
+  TrainFront,
+  Car,
+  Navigation,
+} from "lucide-react";
 import {
   travelDuration,
   directions,
@@ -13,7 +19,7 @@ import {
 } from "./travel";
 import type { Located } from "./stops";
 
-const icons = { Walk: Footprints, Transit: TrainFront, Drive: Car };
+const icons = { Walk: PersonWalking, Transit: TrainFront, Drive: Car };
 const failed: Estimates = { Walk: "error", Transit: "error", Drive: "error" };
 function routeHint(code: unknown) {
   switch (code) {
@@ -150,10 +156,19 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
         {modes.map((m) => {
           const value = data?.[m],
             Icon = icons[m];
+          const label =
+            typeof value === "number"
+              ? travelDuration(Math.ceil(value / 60))
+              : value === undefined
+                ? "…"
+                : value === "error"
+                  ? "Failed"
+                  : "Unavailable";
           return (
             <button
               type="button"
               key={m}
+              aria-label={m + " · " + label}
               aria-pressed={mode === m}
               disabled={typeof value !== "number"}
               onClick={() => choose(m)}
@@ -163,25 +178,8 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
                   : `flex min-h-11 items-center gap-2 text-sm tabular-nums ${mode === m ? "font-semibold text-accent" : "text-muted"}`
               }
             >
-              <span
-                className={
-                  points
-                    ? "inline-flex items-center gap-1"
-                    : "inline-flex w-20 shrink-0 items-center gap-2"
-                }
-              >
-                <Icon aria-hidden size={points ? 14 : 16} />
-                {m}
-              </span>
-              <span>
-                {typeof value === "number"
-                  ? travelDuration(Math.ceil(value / 60))
-                  : value === undefined
-                    ? "…"
-                    : value === "error"
-                      ? "Failed"
-                      : "Unavailable"}
-              </span>
+              <Icon aria-hidden size={18} className="shrink-0" />
+              <span>{label}</span>
               {!points && mode === m && (
                 <Check size={14} aria-hidden className="shrink-0" />
               )}
