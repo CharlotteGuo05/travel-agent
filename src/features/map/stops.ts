@@ -2,6 +2,9 @@ import type { Track } from "../trip/track";
 import { timelineForDay, type TimelineEntry } from "../trip/timeline";
 
 export type Stop = {
+  trackId: string;
+  version: number;
+  departure?: number | null;
   number: number;
   kind: string;
   name: string;
@@ -24,6 +27,13 @@ export function mapStops(entries: TimelineEntry[]): Stop[] {
     if (!placeId && !airport) return [];
     return [
       {
+        trackId: track.id,
+        version: track.version,
+        departure: ending
+          ? track.endEpoch
+          : flight || track.kind === "hotel"
+            ? track.startEpoch
+            : (track.endEpoch ?? track.startEpoch),
         number: i + 1,
         kind: track.kind,
         name: airport ? airport + " Airport" : track.location || track.title,
@@ -51,6 +61,8 @@ export function dayPlan(tracks: Track[], day: string, filter = "all") {
       (filter === "all" || track.status === filter)
     ) {
       stops.push({
+        trackId: track.id,
+        version: track.version,
         number: nextNumber++,
         kind: track.kind,
         name: track.location || track.title,

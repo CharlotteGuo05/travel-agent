@@ -1,3 +1,7 @@
+import { travelTimes } from "./routes";
+import { dayPlan } from "../../features/map/stops";
+import type { Track } from "../../features/trip/track";
+import { validDate } from "../../features/trip/model";
 import { bookingFile } from "./booking-files";
 import "server-only";
 import type { Destination } from "../../features/trip/places";
@@ -135,6 +139,7 @@ export async function tripRequest(
   id?: string,
   cover = false,
   mode?:
+    | "routes"
     | "weather"
     | "files"
     | "discussion"
@@ -158,6 +163,42 @@ export async function tripRequest(
     const hash = digest(token);
     if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       return result({ error: "Trip unavailable." }, 404);
+    if (id && mode === "routes") {
+      const data = await request.json().catch(() => null);
+      const { day, from, to } = data ?? {};
+      const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      if (
+        typeof day !== "string" ||
+        !validDate(day) ||
+        ![from, to].every((p) => typeof p?.id === "string" && uuid.test(p.id))
+      )
+        return result({ error: "Invalid route." }, 400);
+      // Reconstruct waypoints from member-visible records. Never proxy arbitrary coordinates.
+      const { rows } = await database().query<{ item: Track }>(
+        `select ${trackJSON} as item from travel.trip_tracks x join travel.trips t on t.id=x.trip_id
+        join travel.sessions s on ${validSession}
+        where t.id=$2 and ${access} and x.id in ($3,$4) and $5::date between t.start_date and t.end_date`,
+        [hash, id, from.id, to.id, day],
+      );
+      const { stops } = dayPlan(
+        rows.map((r) => r.item),
+        day,
+      );
+      const [a, b] = [from, to].map((p) =>
+        stops.find(
+          (s) =>
+            s.trackId === p.id &&
+            s.version === p.version &&
+            s.event === p.event,
+        ),
+      );
+      if (!a || !b || a === b)
+        return result({ error: "Route unavailable." }, 404);
+      const estimates = await travelTimes(a, b, request.signal);
+      return estimates
+        ? result(estimates)
+        : result({ error: "Routes unavailable.", code: "MISSING_KEY" }, 503);
+    }
     if (id && mode === "weather") {
       const cityId = Number(request.nextUrl.searchParams.get("cityId"));
       if (!Number.isSafeInteger(cityId) || cityId <= 0)

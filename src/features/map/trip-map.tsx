@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { createMap, draw, loadMaps, resolver } from "./google";
-import { mapsLink, type Located, type Stop } from "./stops";
+import { TravelOptions } from "./travel-options";
+import { groups, mapsLink, type Located, type Stop } from "./stops";
 
 const icons: Record<string, typeof MapPin> = {
   flight: Plane,
@@ -37,11 +38,24 @@ type Status = {
 };
 const control =
   "glass-pill inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium";
-export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
+export function TripMap({
+  stops,
+  day,
+  tripId,
+}: {
+  tripId: string;
+  stops: Stop[];
+  day: string;
+}) {
   const [lookup] = useState(resolver);
   const [retry, setRetry] = useState(0);
 
-  const [selection, select] = useState<{ key: string; items: Located[] }>();
+  const [selection, select] = useState<{
+    key: string;
+    items: Located[];
+    origin?: Located;
+    destination?: Located;
+  }>();
   const [status, setStatus] = useState<Status>();
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<ReturnType<typeof createMap> | null>(null);
@@ -49,7 +63,11 @@ export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
   const encoded = JSON.stringify(stops);
   const key = day + ":" + retry + ":" + encoded;
   const current = status?.key === key ? status : undefined;
-  const selected = selection?.key === key ? selection.items : undefined;
+  const activeSelection = selection?.key === key ? selection : undefined;
+  const selected = activeSelection?.items;
+  const origin = activeSelection?.origin,
+    destination = activeSelection?.destination;
+  const multiple = current && groups(current.points).length > 1;
   const layer = current?.layer;
   useEffect(() => {
     const container = host.current;
@@ -76,7 +94,18 @@ export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
       if (!points.length) return fail();
       const map = (canvas.current ??= createMap(sdk, container));
       overlay = draw(sdk, map, points, (items) => {
-        if (active) select({ key, items });
+        if (active)
+          select((previous) => {
+            const start =
+              previous?.key === key && !previous.destination
+                ? previous.origin
+                : undefined;
+            if (!start) return { key, items };
+            const target = items[0];
+            if (start.lat === target.lat && start.lng === target.lng)
+              return previous;
+            return { key, items, origin: start, destination: target };
+          });
       });
       setStatus({ key, points, layer: overlay });
     }
@@ -163,27 +192,63 @@ export function TripMap({ stops, day }: { stops: Stop[]; day: string }) {
           >
             <X size={17} />
           </button>
-          {selected.map((stop) => (
-            <div key={stop.number} className="grid gap-1 wrap-anywhere">
-              <strong>{stop.name}</strong>
-              <span className="text-xs text-muted">
-                {[stop.event, stop.time || "Anytime"]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-              {stop.address && (
-                <span className="text-muted">{stop.address}</span>
+          {origin ? (
+            <div className="col-span-full grid min-w-0 gap-2">
+              <strong className="wrap-anywhere">
+                {origin.name}
+                {destination && " → " + destination.name}
+              </strong>
+              {destination ? (
+                <div className="-mr-9">
+                  <TravelOptions
+                    tripId={tripId}
+                    day={day}
+                    leg={{ from: origin, to: destination }}
+                    points={[origin, destination]}
+                  />
+                </div>
+              ) : (
+                <span role="status" className="text-muted">
+                  Select another pin on the map.
+                </span>
               )}
-              <a
-                className="flex min-h-11 items-center gap-1 font-medium text-accent"
-                href={mapsLink(stop)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open in Google Maps <ArrowUpRight size={15} />
-              </a>
             </div>
-          ))}
+          ) : (
+            selected.map((stop) => (
+              <div key={stop.number} className="grid gap-1 wrap-anywhere">
+                <strong>{stop.name}</strong>
+                <span className="text-xs text-muted">
+                  {[stop.event, stop.time || "Anytime"]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+                {stop.address && (
+                  <span className="text-muted">{stop.address}</span>
+                )}
+                <a
+                  className="flex min-h-11 items-center gap-1 font-medium text-accent"
+                  href={mapsLink(stop)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open in Google Maps <ArrowUpRight size={15} />
+                </a>
+                <button
+                  type="button"
+                  disabled={!multiple}
+                  className={control + " w-fit text-accent disabled:opacity-50"}
+                  onClick={() => select({ key, items: selected, origin: stop })}
+                >
+                  Travel to
+                </button>
+                {!multiple && (
+                  <span className="text-xs text-muted">
+                    Add another location to compare routes.
+                  </span>
+                )}
+              </div>
+            ))
+          )}
         </div>
       )}
     </section>

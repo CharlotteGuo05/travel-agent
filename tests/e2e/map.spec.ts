@@ -120,6 +120,9 @@ test("daily map retries independently, follows filters and opens the selected st
       fail = false;
     });
   });
+  await page.route("**/api/trips/demo/routes", (r) =>
+    r.fulfill({ json: { Walk: 900, Transit: 600, Drive: 300 } }),
+  );
   await page.goto("/trips/demo?date=" + date);
   const map = page.getByRole("region", { name: "Trip map" });
   await expect(map.getByText("Map unavailable.")).toBeVisible();
@@ -135,6 +138,18 @@ test("daily map retries independently, follows filters and opens the selected st
   await expect(
     map.getByRole("link", { name: "Open in Google Maps" }),
   ).toHaveAttribute("href", /query_place_id=last/);
+  await map.getByRole("button", { name: "Travel to" }).click();
+  await expect(map.getByText("Select another pin on the map.")).toBeVisible();
+  await map.getByTitle("activity · Harbor").click();
+  await map.getByRole("button", { name: /Drive/ }).click();
+  const link = map.getByRole("link", { name: "Directions" });
+  await expect(link).toHaveAttribute(
+    "href",
+    /travelmode=driving.*origin_place_id=last.*destination_place_id=first/,
+  );
+  await map.getByRole("button", { name: "Close stop details" }).click();
+  await expect(link).toHaveCount(0);
+  await map.getByTitle("restaurant · Pier").click();
   await page.getByLabel("Filter by booking status").selectOption("booked");
   await expect(map.locator(".trip-map-pin")).toHaveCount(1);
   await expect(map.getByText("last street")).toHaveCount(0);
@@ -145,6 +160,7 @@ test("daily map retries independently, follows filters and opens the selected st
   await expect(map.getByTitle("Check-in · Harbor Inn")).toBeVisible();
   await days.nth(2).click();
   await map.getByTitle("Hotel stay · Harbor Inn").click();
+  await expect(map.getByRole("button", { name: "Travel to" })).toBeDisabled();
   await expect(map.getByText("Hotel stay · All day")).toBeVisible();
   await expect(map.locator('[data-kind="hotel"]')).toHaveCount(1);
   await expect(page.getByText("No matching plans")).toBeVisible();
