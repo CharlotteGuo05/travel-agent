@@ -42,6 +42,12 @@ test("one map moves between the itinerary and the desktop rail", async ({
   const nav = page.getByRole("navigation", { name: "Main" });
   const card = page.getByText("Museum", { exact: true });
   await expect(card).toBeVisible();
+  const days = page.getByRole("group", { name: "Trip days" });
+  await expect(days).toHaveCSS("box-shadow", "none");
+  await expect(days.getByRole("button", { pressed: true })).toHaveCSS(
+    "background-color",
+    "rgb(185, 223, 255)",
+  );
   for (const width of [375, 1440, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(map).toHaveCount(1);

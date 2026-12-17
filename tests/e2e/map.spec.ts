@@ -156,7 +156,18 @@ test("daily map retries independently, follows filters and opens the selected st
   await expect(
     map.getByRole("link", { name: "Open in Google Maps" }),
   ).toHaveAttribute("href", /query_place_id=last/);
-  await map.getByRole("button", { name: "Travel to" }).click();
+  const travel = map.getByRole("button", { name: "Travel to" });
+  const booked = page.locator(".trip-timeline .booked").first();
+  for (const property of ["background-color", "color"]) {
+    await expect(travel).toHaveCSS(
+      property,
+      await booked.evaluate(
+        (el, key) => getComputedStyle(el).getPropertyValue(key),
+        property,
+      ),
+    );
+  }
+  await travel.click();
   await expect(map.getByText("Select another pin on the map.")).toBeVisible();
   await map.getByTitle("activity · Harbor").click();
   await map.getByRole("button", { name: /Drive/ }).click();

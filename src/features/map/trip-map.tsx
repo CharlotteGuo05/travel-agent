@@ -241,7 +241,7 @@ export function TripMap({
                 <button
                   type="button"
                   disabled={!multiple}
-                  className={control + " w-fit text-accent disabled:opacity-50"}
+                  className={control + " baby-action w-fit disabled:opacity-50"}
                   onClick={() => select({ key, items: selected, origin: stop })}
                 >
                   Travel to

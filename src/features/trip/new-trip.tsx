@@ -129,7 +129,7 @@ function Days({
         <div
           aria-label="Trip days"
           role="group"
-          className="glass-widget relative mt-3 flex gap-2 overflow-x-auto p-2 rounded-card"
+          className="relative mt-2 -mx-1 flex gap-2 overflow-x-auto px-1 py-2"
         >
           {Array.from({ length: Math.min(90, count) }, (_, i) => {
             const day = new Date(Date.parse(start) + (offset + i) * 86400000)
@@ -186,7 +186,7 @@ function Days({
                       </span>
                     </div>
                     <span className="relative flex min-w-0 items-center gap-2 border-l border-line pl-4 text-sm text-muted">
-                      <span className="absolute -left-1 size-2 rounded-full bg-accent" />
+                      <span className="absolute -left-1 size-2 rounded-full bg-baby-blue" />
                       <PlaneLanding
                         size={17}
                         className="shrink-0 text-accent"
@@ -267,11 +267,11 @@ function Days({
                     <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
                       {paired && (
                         <>
-                          <span className="absolute top-6 bottom-10 -left-px w-px bg-accent" />
-                          <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-accent" />
+                          <span className="absolute top-6 bottom-10 -left-px w-px bg-baby-blue" />
+                          <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-baby-blue" />
                         </>
                       )}
-                      <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
+                      <span className="absolute top-5 -left-1 size-2 rounded-full bg-baby-blue" />
                       <div className="glass-widget relative rounded-card p-4 max-[360px]:px-3">
                         <TrackPreview tripId={tripId} track={t} event={event} />
                         <div className="flex items-center gap-2 text-label text-muted capitalize max-[360px]:gap-1">

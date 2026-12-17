@@ -10,8 +10,13 @@
   --color-line: #d7dfe6;
   --color-surface: #ffffff;
   --color-canvas: #ffffff;
-  --color-accent: #00a6ff;
-  --color-mint: color-mix(in srgb, var(--color-accent) 16%, white);
+  --color-baby-blue: #b9dfff;
+  --color-accent: color-mix(
+    in srgb,
+    var(--color-baby-blue) 32%,
+    var(--color-ink)
+  );
+  --color-mint: color-mix(in srgb, var(--color-baby-blue) 55%, white);
   --color-neutral-pill: #eff0f2;
   --radius-card: 1.75rem;
   --shadow-card: 0 4px 16px rgb(0 0 0 / 5%);
@@ -140,21 +145,22 @@ body {
     inset 0 1px 2px white,
     0 2px 6px #21283810;
 }
-.glass-pill.booked {
-  background: var(--color-mint);
+.glass-pill.booked,
+.glass-pill.baby-action,
+.sky-action {
+  background: var(--color-baby-blue);
   color: var(--color-ink);
 }
 .glass-pill.pending {
   background: #edeef2bc;
   color: #505864;
 }
-.sky-action,
 .glass-pill.countdown,
 .floating-nav a[aria-current="page"] {
   color: var(--color-accent);
 }
 .floating-nav a[aria-current="page"] span {
-  background: linear-gradient(145deg, #fff, #ffffff5c);
+  background: var(--color-baby-blue);
   box-shadow:
     inset 0 1px 1px white,
     0 2px 7px #17213114;
@@ -162,24 +168,20 @@ body {
 .day-tile[aria-pressed="true"],
 .picker-choice[aria-pressed="true"],
 .glass-pill[aria-pressed="true"] {
-  background: linear-gradient(145deg, #fff, #ffffff80);
-  color: var(--color-accent);
+  background:
+    linear-gradient(145deg, #ffffff80, transparent 52%, #ffffff35),
+    var(--color-baby-blue);
+  color: var(--color-ink);
   box-shadow:
-    0 3px 9px #19263817,
-    inset 0 1px 1px white;
-}
-.day-tile[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  bottom: 2px;
-  left: 30%;
-  width: 40%;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--color-accent);
+    inset 0 2px 3px #ffffffcc,
+    inset 0 -2px 4px #1926380d,
+    0 3px 8px #19263815;
 }
 .trip-timeline [aria-pressed="true"] svg {
   stroke-width: 2.5;
+  border-radius: 50%;
+  background: var(--color-baby-blue);
+  box-shadow: 0 0 0 4px var(--color-baby-blue);
 }
 .trip-tools {
   min-width: 0;
@@ -331,6 +333,7 @@ html {
   .glass-pill.countdown,
   .glass-pill.pending,
   .glass-pill.booked,
+  .glass-pill.baby-action,
   .glass .glass {
     background: Canvas;
     color: CanvasText;
