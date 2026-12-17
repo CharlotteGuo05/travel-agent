@@ -1,3 +1,4 @@
+import { GlassSurface } from "../../components/ui/glass-surface";
 import { Fragment } from "react";
 import { TravelOptions } from "../map/travel-options";
 import { routeBefore } from "../map/travel";
@@ -95,218 +96,229 @@ function Days({
   }, [selected, start, end]);
   return (
     <>
-      <h2 className="mt-6 text-xl leading-[26px] font-semibold">
-        Your itinerary
-      </h2>
-      {(editable || tracks.length > 0) && (
-        <div className="mt-4 flex items-center gap-2">
-          <label className="glass-pill relative grid size-11 place-items-center rounded-full bg-neutral-pill focus-within:ring-2">
-            <SlidersHorizontal size={16} />
-            <select
-              aria-label="Filter by booking status"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-            >
-              <option value="all">All plans</option>
-              <option value="pending">Pending</option>
-              <option value="booked">Booked</option>
-            </select>
-          </label>
-          {filter !== "all" && (
-            <button
-              onClick={() => setFilter("all")}
-              className={`glass-pill rounded-full px-3 py-1 text-sm capitalize ${filter}`}
-            >
-              {filter} ×
-            </button>
+      <div className="trip-tools">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold">Your itinerary</h2>
+          {(editable || tracks.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="glass-pill relative grid size-11 place-items-center rounded-full bg-neutral-pill focus-within:ring-2">
+                <SlidersHorizontal size={16} />
+                <select
+                  aria-label="Filter by booking status"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  className="absolute inset-0 size-full cursor-pointer opacity-0"
+                >
+                  <option value="all">All plans</option>
+                  <option value="pending">Pending</option>
+                  <option value="booked">Booked</option>
+                </select>
+              </label>
+              {filter !== "all" && (
+                <button
+                  onClick={() => setFilter("all")}
+                  className={`glass-pill rounded-full px-3 py-1 text-sm capitalize ${filter}`}
+                >
+                  {filter} ×
+                </button>
+              )}
+              {editable && <TrackEditor {...editor} />}
+            </div>
           )}
-          {editable && <TrackEditor {...editor} />}
         </div>
-      )}
-      <div
-        aria-label="Trip days"
-        role="group"
-        className="relative mt-3 flex gap-2 overflow-x-auto py-2 px-1 -mx-1"
-      >
-        {Array.from({ length: Math.min(90, count) }, (_, i) => {
-          const day = new Date(Date.parse(start) + (offset + i) * 86400000)
-            .toISOString()
-            .slice(0, 10);
-          return (
-            <button
-              key={day}
-              ref={day === selected ? active : null}
-              aria-pressed={day === selected}
-              aria-label={fmt(day, { dateStyle: "full" })}
-              onClick={() => select(day)}
-              className="day-tile grid size-12 shrink-0 place-content-center text-base font-semibold"
-            >
-              <span className="text-[10px] font-normal uppercase">
-                {fmt(day, { weekday: "short" })}
-              </span>
-              {Number(day.slice(-2))}
-            </button>
-          );
-        })}
-      </div>
-      <WeatherRows tripId={tripId} cities={cities} date={selected} />
-      <TripMap tripId={tripId} stops={stops} day={selected} />
-      <h3 className="mt-6 font-semibold">
-        {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
-      </h3>
-      {!items.length ? (
-        <p className="mt-5 flex items-center gap-2 text-sm text-muted">
-          <CalendarCheck size={17} />
-          {filter === "all" ? "No plans yet" : "No matching plans"}
-        </p>
-      ) : (
-        <ol className="mt-3 grid gap-4">
-          {items.map(({ track: t, event, time, ending, paired }) => {
-            const Icon = icons[t.kind] ?? MapPin;
-            const delta = paired
-              ? (Date.parse(t.endDate) - Date.parse(t.date)) / 86400000
-              : 0;
-            if (event === "Arrival")
-              return (
-                <li
-                  key={t.id + "-end"}
-                  id={t.id + "-end"}
-                  aria-label={"Arrival · " + t.title}
-                  className="relative flex min-h-11 items-center gap-2"
-                >
-                  <div className="w-14 shrink-0 text-sm font-semibold tabular-nums">
-                    <time dateTime={selected + "T" + time}>{time}</time>
-                    <span className="block text-xs font-normal text-muted">
-                      {t.arrival}
-                    </span>
-                  </div>
-                  <span className="relative flex min-w-0 items-center gap-2 border-l border-line pl-4 text-sm text-muted">
-                    <span className="absolute -left-1 size-2 rounded-full bg-accent" />
-                    <PlaneLanding size={17} className="shrink-0 text-accent" />
-                    Arrival · {t.flightNumber || t.title}
-                  </span>
-                  <TrackPreview tripId={tripId} track={t} event={event} />
-                </li>
-              );
-            const index = events.findIndex(
-              (e) => e.track === t && e.ending === ending,
-            );
-            const leg = routeBefore(events, stops, index);
-            const id = ending ? t.id + "-end" : t.id;
-            const label =
-              event ||
-              (t.activityType && t.activityType !== "Other"
-                ? t.activityType
-                : t.kind);
-            const airport = t.kind === "flight" ? t.departure : "";
-
+        <div
+          aria-label="Trip days"
+          role="group"
+          className="glass-widget relative mt-3 flex gap-2 overflow-x-auto p-2 rounded-card"
+        >
+          {Array.from({ length: Math.min(90, count) }, (_, i) => {
+            const day = new Date(Date.parse(start) + (offset + i) * 86400000)
+              .toISOString()
+              .slice(0, 10);
             return (
-              <Fragment key={id}>
-                {leg && (
-                  <li className="-my-4 ml-16 min-w-0 border-l border-dashed border-line py-3 pl-4">
-                    {leg === "missing" ? (
-                      <span className="block text-xs text-muted">
-                        Location needed
-                      </span>
-                    ) : (
-                      <TravelOptions tripId={tripId} day={selected} leg={leg} />
-                    )}
-                  </li>
-                )}
-                <li
-                  id={id}
-                  aria-label={label + " · " + t.title}
-                  className="flex gap-2"
-                >
-                  <div className="flex w-14 shrink-0 flex-col justify-between gap-3 pt-4 pb-3 text-left text-sm font-semibold tabular-nums">
-                    <div>
-                      {airport && <span className="sr-only">Departure </span>}
-                      {time ? (
-                        <time dateTime={selected + "T" + time}>{time}</time>
-                      ) : (
-                        <span className="text-xs font-normal text-muted">
-                          Anytime
-                        </span>
-                      )}
-                      {airport && (
-                        <span className="block text-xs font-normal text-muted wrap-anywhere">
-                          {airport}
-                        </span>
-                      )}
-                    </div>
-                    {paired && (
-                      <div>
-                        <span className="sr-only">Arrival </span>
-                        <time dateTime={t.endDate + "T" + t.endTime}>
-                          {t.endTime}
-                        </time>
-                        {delta !== 0 && (
-                          <sup className="text-[10px] text-accent">
-                            {delta > 0 ? "+" : ""}
-                            {delta}
-                          </sup>
-                        )}
-                        <span className="block text-xs font-normal text-muted">
-                          {t.arrival}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
-                    {paired && (
-                      <>
-                        <span className="absolute top-6 bottom-10 -left-px w-px bg-accent" />
-                        <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-accent" />
-                      </>
-                    )}
-                    <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
-                    <div className="glass-widget relative rounded-card p-4 max-[360px]:px-3">
-                      <TrackPreview tripId={tripId} track={t} event={event} />
-                      <div className="flex items-center gap-2 text-label text-muted capitalize max-[360px]:gap-1">
-                        <Icon
-                          size={17}
-                          className="shrink-0 text-accent max-[360px]:hidden"
-                        />
-                        <span className="min-w-0 font-medium wrap-anywhere">
-                          {airport ? "Flight" : label}
-                        </span>
-                        <span
-                          className={
-                            "glass-pill ml-auto rounded-full px-2 py-1 " +
-                            (t.status === "booked" ? "booked" : "pending")
-                          }
-                        >
-                          {t.status}
-                        </span>
-                        {editable && (
-                          <TrackEditor
-                            {...editor}
-                            track={t}
-                            event={event}
-                            ending={ending}
-                          />
-                        )}
-                      </div>
-                      <p className="mt-3 font-semibold wrap-anywhere">
-                        {t.title}
-                      </p>
-                      {t.kind === "flight" && t.endTime && (
-                        <FlightTimes track={t} />
-                      )}
-                      {!airport && t.location && t.location !== t.title && (
-                        <p className="mt-1 text-label text-muted wrap-anywhere">
-                          {t.location}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              </Fragment>
+              <button
+                key={day}
+                ref={day === selected ? active : null}
+                aria-pressed={day === selected}
+                aria-label={fmt(day, { dateStyle: "full" })}
+                onClick={() => select(day)}
+                className="day-tile grid h-13 min-w-14 shrink-0 place-content-center text-base font-semibold"
+              >
+                <span className="relative text-[10px] font-normal uppercase">
+                  {fmt(day, { weekday: "short" })}
+                </span>
+                <span className="relative">{Number(day.slice(-2))}</span>
+              </button>
             );
           })}
-        </ol>
-      )}
+        </div>
+        <WeatherRows tripId={tripId} cities={cities} date={selected} />
+      </div>
+      <TripMap tripId={tripId} stops={stops} day={selected} />
+      <div className="trip-timeline min-w-0">
+        <h3 className="mb-2 text-lg font-semibold">
+          {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
+        </h3>
+        {!items.length ? (
+          <p className="mt-5 flex items-center gap-2 text-sm text-muted">
+            <CalendarCheck size={17} />
+            {filter === "all" ? "No plans yet" : "No matching plans"}
+          </p>
+        ) : (
+          <ol className="mt-3 grid gap-4">
+            {items.map(({ track: t, event, time, ending, paired }) => {
+              const Icon = icons[t.kind] ?? MapPin;
+              const delta = paired
+                ? (Date.parse(t.endDate) - Date.parse(t.date)) / 86400000
+                : 0;
+              if (event === "Arrival")
+                return (
+                  <li
+                    key={t.id + "-end"}
+                    id={t.id + "-end"}
+                    aria-label={"Arrival · " + t.title}
+                    className="glass-widget relative flex min-h-11 items-center gap-2 rounded-card p-3"
+                  >
+                    <div className="w-14 shrink-0 text-sm font-semibold tabular-nums">
+                      <time dateTime={selected + "T" + time}>{time}</time>
+                      <span className="block text-xs font-normal text-muted">
+                        {t.arrival}
+                      </span>
+                    </div>
+                    <span className="relative flex min-w-0 items-center gap-2 border-l border-line pl-4 text-sm text-muted">
+                      <span className="absolute -left-1 size-2 rounded-full bg-accent" />
+                      <PlaneLanding
+                        size={17}
+                        className="shrink-0 text-accent"
+                      />
+                      Arrival · {t.flightNumber || t.title}
+                    </span>
+                    <TrackPreview tripId={tripId} track={t} event={event} />
+                  </li>
+                );
+              const index = events.findIndex(
+                (e) => e.track === t && e.ending === ending,
+              );
+              const leg = routeBefore(events, stops, index);
+              const id = ending ? t.id + "-end" : t.id;
+              const label =
+                event ||
+                (t.activityType && t.activityType !== "Other"
+                  ? t.activityType
+                  : t.kind);
+              const airport = t.kind === "flight" ? t.departure : "";
+
+              return (
+                <Fragment key={id}>
+                  {leg && (
+                    <li className="-my-4 ml-16 min-w-0 border-l border-dashed border-line py-3 pl-4">
+                      {leg === "missing" ? (
+                        <span className="block text-xs text-muted">
+                          Location needed
+                        </span>
+                      ) : (
+                        <TravelOptions
+                          tripId={tripId}
+                          day={selected}
+                          leg={leg}
+                        />
+                      )}
+                    </li>
+                  )}
+                  <li
+                    id={id}
+                    aria-label={label + " · " + t.title}
+                    className="flex gap-2"
+                  >
+                    <div className="flex w-14 shrink-0 flex-col justify-between gap-3 pt-4 pb-3 text-left text-sm font-semibold tabular-nums">
+                      <div>
+                        {airport && <span className="sr-only">Departure </span>}
+                        {time ? (
+                          <time dateTime={selected + "T" + time}>{time}</time>
+                        ) : (
+                          <span className="text-xs font-normal text-muted">
+                            Anytime
+                          </span>
+                        )}
+                        {airport && (
+                          <span className="block text-xs font-normal text-muted wrap-anywhere">
+                            {airport}
+                          </span>
+                        )}
+                      </div>
+                      {paired && (
+                        <div>
+                          <span className="sr-only">Arrival </span>
+                          <time dateTime={t.endDate + "T" + t.endTime}>
+                            {t.endTime}
+                          </time>
+                          {delta !== 0 && (
+                            <sup className="text-[10px] text-accent">
+                              {delta > 0 ? "+" : ""}
+                              {delta}
+                            </sup>
+                          )}
+                          <span className="block text-xs font-normal text-muted">
+                            {t.arrival}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="relative min-w-0 flex-1 border-l border-dashed border-line pl-4">
+                      {paired && (
+                        <>
+                          <span className="absolute top-6 bottom-10 -left-px w-px bg-accent" />
+                          <span className="absolute bottom-9 -left-1 size-2 rounded-full bg-accent" />
+                        </>
+                      )}
+                      <span className="absolute top-5 -left-1 size-2 rounded-full bg-accent" />
+                      <div className="glass-widget relative rounded-card p-4 max-[360px]:px-3">
+                        <TrackPreview tripId={tripId} track={t} event={event} />
+                        <div className="flex items-center gap-2 text-label text-muted capitalize max-[360px]:gap-1">
+                          <Icon
+                            size={17}
+                            className="shrink-0 text-accent max-[360px]:hidden"
+                          />
+                          <span className="min-w-0 font-medium wrap-anywhere">
+                            {airport ? "Flight" : label}
+                          </span>
+                          <span
+                            className={
+                              "glass-pill ml-auto rounded-full px-2 py-1 " +
+                              (t.status === "booked" ? "booked" : "pending")
+                            }
+                          >
+                            {t.status}
+                          </span>
+                          {editable && (
+                            <TrackEditor
+                              {...editor}
+                              track={t}
+                              event={event}
+                              ending={ending}
+                            />
+                          )}
+                        </div>
+                        <p className="mt-3 font-semibold wrap-anywhere">
+                          {t.title}
+                        </p>
+                        {t.kind === "flight" && t.endTime && (
+                          <FlightTimes track={t} />
+                        )}
+                        {!airport && t.location && t.location !== t.title && (
+                          <p className="mt-1 text-label text-muted wrap-anywhere">
+                            {t.location}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ol>
+        )}
+      </div>
     </>
   );
 }
@@ -436,181 +448,186 @@ export function TripHeader({
   if (!cities.length || extra) rows.push(undefined);
   return (
     <>
-      <header className="absolute top-3 right-3 z-10 flex items-center justify-end gap-2">
-        <span
-          role="status"
-          className="rounded-full bg-white px-2 py-1 text-label text-muted empty:hidden"
-        >
-          {pending ? "Saving…" : problem ? "Not saved" : ""}
-        </span>
-        {initial.id && <Comments trip={displayed} />}
-        {!pending && menu}
-      </header>
-      <Gallery
-        trip={displayed}
-        change={(emoji, photo) => update({ emoji, photo, hasImage: !!photo })}
-      />
-      {problem && (
-        <p role="alert" className="my-2 text-sm text-red-800">
-          {problem}{" "}
-          <button className="underline" onClick={() => update({})}>
-            Retry
-          </button>
-        </p>
-      )}
-      <div className="relative z-[2] mt-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h1 className="sr-only">
-              {cities.map((c) => c.city).join(" → ") || trip.city || "New Trip"}
-            </h1>
-            {rows.map((city, i) => (
-              <div
-                className="flex items-center"
-                key={(city?.cityId ?? "empty") + "-" + i}
-              >
-                <div className="min-w-0 flex-1">
-                  {editable ? (
-                    <CityDropdown
-                      city={city}
-                      legacy={legacy}
-                      onChange={(value) => {
+      <div className="trip-header relative min-w-0">
+        <GlassSurface radius={28} />
+        <header className="absolute top-3 right-3 z-10 flex items-center justify-end gap-2">
+          <span
+            role="status"
+            className="rounded-full bg-white px-2 py-1 text-label text-muted empty:hidden"
+          >
+            {pending ? "Saving…" : problem ? "Not saved" : ""}
+          </span>
+          {initial.id && <Comments trip={displayed} />}
+          {!pending && menu}
+        </header>
+        <Gallery
+          trip={displayed}
+          change={(emoji, photo) => update({ emoji, photo, hasImage: !!photo })}
+        />
+        {problem && (
+          <p role="alert" className="my-2 text-sm text-red-800">
+            {problem}{" "}
+            <button className="underline" onClick={() => update({})}>
+              Retry
+            </button>
+          </p>
+        )}
+        <div className="relative z-[2] px-4 pt-3 pb-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h1 className="sr-only">
+                {cities.map((c) => c.city).join(" → ") ||
+                  trip.city ||
+                  "New Trip"}
+              </h1>
+              {rows.map((city, i) => (
+                <div
+                  className="flex items-center"
+                  key={(city?.cityId ?? "empty") + "-" + i}
+                >
+                  <div className="min-w-0 flex-1">
+                    {editable ? (
+                      <CityDropdown
+                        city={city}
+                        legacy={legacy}
+                        onChange={(value) => {
+                          const changed = [...cities];
+                          changed[i] = value;
+                          places(changed);
+                        }}
+                      />
+                    ) : (
+                      <p className="text-[28px] leading-[34px] font-normal">
+                        {city
+                          ? city.city + ", " + city.country
+                          : legacy || "Untitled Trip"}
+                      </p>
+                    )}
+                  </div>
+                  {editable && i > 0 && city && (
+                    <button
+                      className="grid size-11 place-items-center"
+                      aria-label={"Move city " + (i + 1) + " up"}
+                      onClick={() => {
                         const changed = [...cities];
-                        changed[i] = value;
+                        changed.splice(i, 1);
+                        changed.splice(i - 1, 0, city);
                         places(changed);
                       }}
-                    />
-                  ) : (
-                    <p className="text-[28px] leading-[34px] font-normal">
-                      {city
-                        ? city.city + ", " + city.country
-                        : legacy || "Untitled Trip"}
-                    </p>
+                    >
+                      <ArrowUp size={15} />
+                    </button>
+                  )}
+                  {editable && (cities.length > 1 || (!city && extra)) && (
+                    <button
+                      className="grid size-11 place-items-center"
+                      aria-label={"Remove city " + (i + 1)}
+                      onClick={() =>
+                        city
+                          ? places(cities.filter((_, j) => j !== i))
+                          : setExtra(false)
+                      }
+                    >
+                      <X size={15} />
+                    </button>
                   )}
                 </div>
-                {editable && i > 0 && city && (
-                  <button
-                    className="grid size-11 place-items-center"
-                    aria-label={"Move city " + (i + 1) + " up"}
-                    onClick={() => {
-                      const changed = [...cities];
-                      changed.splice(i, 1);
-                      changed.splice(i - 1, 0, city);
-                      places(changed);
-                    }}
-                  >
-                    <ArrowUp size={15} />
-                  </button>
-                )}
-                {editable && (cities.length > 1 || (!city && extra)) && (
-                  <button
-                    className="grid size-11 place-items-center"
-                    aria-label={"Remove city " + (i + 1)}
-                    onClick={() =>
-                      city
-                        ? places(cities.filter((_, j) => j !== i))
-                        : setExtra(false)
-                    }
-                  >
-                    <X size={15} />
-                  </button>
-                )}
-              </div>
-            ))}
-            {editable && cities.length > 0 && !extra && (
-              <button
-                className="min-h-11 text-label text-accent hover:underline"
-                onClick={() => setExtra(true)}
-              >
-                more
-              </button>
-            )}
-          </div>
-          <span
-            className={`glass-pill mt-1 shrink-0 rounded-full bg-neutral-pill px-3 py-2 text-xs font-semibold ${trip.startDate > today ? "countdown" : ""}`}
-          >
-            {status(trip, today)}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted">
-          <div className="flex items-center gap-1">
-            <CalendarDays size={14} />
-            {[start, end].map((day, i) => {
-              const label = i ? "End date" : "Start date";
-              const text =
-                i && start.slice(0, 7) === end.slice(0, 7)
-                  ? Number(day.slice(-2)) + ", " + day.slice(0, 4)
-                  : fmt(day, {
-                      month: "short",
-                      day: "numeric",
-                      year:
-                        i || start.slice(0, 4) !== end.slice(0, 4)
-                          ? "numeric"
-                          : undefined,
-                    });
-              return (
-                <span key={i} className="inline-flex min-h-11 items-center">
-                  {i ? " – " : ""}
-                  {editable ? (
-                    <DatePicker
-                      label={label}
-                      value={day}
-                      onChange={(val) => {
-                        setChoice(
-                          selected >= (i ? start : val) &&
-                            selected <= (i ? val : end)
-                            ? selected
-                            : val,
-                        );
-                        update(
-                          i
-                            ? {
-                                endDate: val,
-                                startDate: val < start ? val : start,
-                              }
-                            : {
-                                startDate: val,
-                                endDate: val > end ? val : end,
-                              },
-                        );
-                      }}
-                    >
-                      <button
-                        type="button"
-                        aria-label={label}
-                        value={day}
-                        className="min-h-11 rounded-xl px-1 hover:bg-neutral-pill"
-                      >
-                        {text}
-                      </button>
-                    </DatePicker>
-                  ) : (
-                    text
-                  )}
-                </span>
-              );
-            })}
-          </div>
-          <span>
-            {nights} {nights === 1 ? "night" : "nights"}
-          </span>
-          <details className="relative max-sm:basis-full">
-            <summary className="flex cursor-pointer items-center gap-1">
-              <span className="glass-pill rounded-full bg-orange-50 p-1 text-[10px] font-bold text-ink">
-                {trip.travelers[0]?.slice(0, 2).toUpperCase()}
-              </span>
-              {trip.travelers.length > 1 && (
-                <span className="glass-pill -ml-2 rounded-full bg-canvas p-1 text-[10px]">
-                  +{trip.travelers.length - 1}
-                </span>
+              ))}
+              {editable && cities.length > 0 && !extra && (
+                <button
+                  className="min-h-11 text-label text-accent hover:underline"
+                  onClick={() => setExtra(true)}
+                >
+                  more
+                </button>
               )}
-              {trip.travelers.length}{" "}
-              {trip.travelers.length === 1 ? "traveler" : "travelers"}
-            </summary>
-            <p className="glass absolute left-0 z-10 w-40 sm:right-0 sm:left-auto rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
-              {trip.travelers.join(", ")}
-            </p>
-          </details>
+            </div>
+            <span
+              className={`glass-pill mt-1 shrink-0 rounded-full bg-neutral-pill px-3 py-2 text-xs font-semibold ${trip.startDate > today ? "countdown" : ""}`}
+            >
+              {status(trip, today)}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted">
+            <div className="flex items-center gap-1">
+              <CalendarDays size={14} />
+              {[start, end].map((day, i) => {
+                const label = i ? "End date" : "Start date";
+                const text =
+                  i && start.slice(0, 7) === end.slice(0, 7)
+                    ? Number(day.slice(-2)) + ", " + day.slice(0, 4)
+                    : fmt(day, {
+                        month: "short",
+                        day: "numeric",
+                        year:
+                          i || start.slice(0, 4) !== end.slice(0, 4)
+                            ? "numeric"
+                            : undefined,
+                      });
+                return (
+                  <span key={i} className="inline-flex min-h-11 items-center">
+                    {i ? " – " : ""}
+                    {editable ? (
+                      <DatePicker
+                        label={label}
+                        value={day}
+                        onChange={(val) => {
+                          setChoice(
+                            selected >= (i ? start : val) &&
+                              selected <= (i ? val : end)
+                              ? selected
+                              : val,
+                          );
+                          update(
+                            i
+                              ? {
+                                  endDate: val,
+                                  startDate: val < start ? val : start,
+                                }
+                              : {
+                                  startDate: val,
+                                  endDate: val > end ? val : end,
+                                },
+                          );
+                        }}
+                      >
+                        <button
+                          type="button"
+                          aria-label={label}
+                          value={day}
+                          className="min-h-11 rounded-xl px-1 hover:bg-neutral-pill"
+                        >
+                          {text}
+                        </button>
+                      </DatePicker>
+                    ) : (
+                      text
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <span>
+              {nights} {nights === 1 ? "night" : "nights"}
+            </span>
+            <details className="relative max-sm:basis-full">
+              <summary className="flex cursor-pointer items-center gap-1">
+                <span className="glass-pill rounded-full bg-orange-50 p-1 text-[10px] font-bold text-ink">
+                  {trip.travelers[0]?.slice(0, 2).toUpperCase()}
+                </span>
+                {trip.travelers.length > 1 && (
+                  <span className="glass-pill -ml-2 rounded-full bg-canvas p-1 text-[10px]">
+                    +{trip.travelers.length - 1}
+                  </span>
+                )}
+                {trip.travelers.length}{" "}
+                {trip.travelers.length === 1 ? "traveler" : "travelers"}
+              </summary>
+              <p className="glass absolute left-0 z-10 w-40 sm:right-0 sm:left-auto rounded-xl bg-surface p-3 shadow-card wrap-anywhere">
+                {trip.travelers.join(", ")}
+              </p>
+            </details>
+          </div>
         </div>
       </div>
       <Days

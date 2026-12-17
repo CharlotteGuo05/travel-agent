@@ -1,4 +1,5 @@
 "use client";
+import { GlassSurface } from "./glass-surface";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BriefcaseBusiness, UserRound } from "lucide-react";
@@ -11,9 +12,10 @@ export function BottomNavigation() {
   return (
     <nav
       aria-label="Main"
-      className="glass floating-nav fixed inset-x-4 z-10 mx-auto max-w-sm rounded-full"
+      className="floating-nav fixed inset-x-4 z-10 mx-auto max-w-sm rounded-full"
     >
-      <div className="mx-auto flex max-w-sm justify-around py-2">
+      <GlassSurface radius={40} />
+      <div className="nav-links relative flex justify-around py-2">
         {(Object.keys(destinations) as Tab[]).map((name) => {
           const Icon = destinations[name];
           return (
@@ -21,9 +23,9 @@ export function BottomNavigation() {
               key={name}
               href={name === "Trip" ? "/trips" : "/me"}
               aria-current={active === name ? "page" : undefined}
-              className="flex min-h-12 min-w-24 flex-col items-center gap-1 text-xs font-semibold text-muted aria-[current=page]:text-accent"
+              className="flex min-h-12 min-w-16 flex-col items-center gap-1 text-xs font-semibold text-muted aria-[current=page]:text-accent"
             >
-              <span className="rounded-full px-5 py-1">
+              <span className="rounded-full px-3 py-1">
                 <Icon size={20} />
               </span>
               {name}

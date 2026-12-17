@@ -67,7 +67,10 @@ export function Gallery({
     <>
       <div
         className={
-          "glass-widget relative grid h-48 w-full sm:h-64 gap-1 overflow-hidden rounded-3xl border border-line " +
+          "relative grid w-full gap-1 overflow-hidden rounded-3xl " +
+          (file || cover || gallery.length
+            ? "h-48 sm:h-64 "
+            : "h-32 sm:h-36 ") +
           (gallery.length ? "grid-cols-[2fr_1fr]" : "grid-cols-1")
         }
       >

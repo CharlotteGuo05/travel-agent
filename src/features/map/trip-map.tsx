@@ -120,7 +120,8 @@ export function TripMap({
   return (
     <section
       aria-label="Trip map"
-      className="glass-widget mt-4 rounded-card p-2"
+      data-expanded={!!selected}
+      className="trip-map glass-widget min-w-0 rounded-card p-2"
     >
       <div className="flex min-h-11 items-center gap-2 px-2">
         <h3 className="mr-auto flex items-center gap-2 text-sm font-semibold">
@@ -145,7 +146,11 @@ export function TripMap({
             : "relative h-0 overflow-hidden"
         }
       >
-        <div ref={host} className="h-64 w-full sm:h-80" aria-hidden={!layer} />
+        <div
+          ref={host}
+          className="map-canvas h-64 w-full sm:h-80"
+          aria-hidden={!layer}
+        />
       </div>
       {!stops.length ? (
         <p className="px-2 pb-2 text-sm text-muted">
