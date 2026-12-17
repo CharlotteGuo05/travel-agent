@@ -67,6 +67,8 @@ test("compare a Chicago connection, retry and switch modes without editing track
   await leg.scrollIntoViewIfNeeded();
   await expect(leg.getByText("1 hr 15 min")).toBeVisible();
   const walk = leg.getByRole("button", { name: /Walk/ });
+  await expect(walk).toHaveAttribute("aria-pressed", "true");
+  await expect(walk.locator("svg")).toHaveCount(1);
   await expect(walk).toHaveText("1 hr 15 min");
   await expect(walk.locator("svg.lucide-person-walking")).toHaveCount(1);
   await expect(leg.getByRole("button", { name: /Transit/ })).toHaveText(

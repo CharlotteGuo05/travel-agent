@@ -1,12 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import {
-  Check,
-  PersonWalking,
-  TrainFront,
-  Car,
-  Navigation,
-} from "lucide-react";
+import { PersonWalking, TrainFront, Car, Navigation } from "lucide-react";
 import {
   travelDuration,
   directions,
@@ -175,14 +169,11 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
               className={
                 points
                   ? `grid min-h-12 content-center justify-items-center gap-0.5 rounded-2xl px-0.5 py-1 text-xs tabular-nums disabled:text-muted ${mode === m ? "sky-action font-semibold" : "glass-pill"}`
-                  : `flex min-h-11 items-center gap-2 text-sm tabular-nums ${mode === m ? "font-semibold text-accent" : "text-muted"}`
+                  : `flex min-h-11 items-center gap-2 text-sm tabular-nums ${mode === m ? "font-semibold text-[#246898]" : "text-muted"}`
               }
             >
               <Icon aria-hidden size={18} className="shrink-0" />
               <span>{label}</span>
-              {!points && mode === m && (
-                <Check size={14} aria-hidden className="shrink-0" />
-              )}
             </button>
           );
         })}
