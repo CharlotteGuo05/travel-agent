@@ -38,7 +38,7 @@ function PixelWeather({ text }: { text: string }) {
       )}
       {text === "Snow" ? (
         <path
-          fill="#4677AC"
+          fill="var(--color-accent)"
           d="M4 20h2v2H4zM10 21h2v2h-2zM16 19h2v2h-2zM20 22h2v2h-2z"
         />
       ) : text === "Thunderstorms" ? (
@@ -48,7 +48,7 @@ function PixelWeather({ text }: { text: string }) {
       ) : (
         ["Drizzle", "Rain", "Showers"].includes(text) && (
           <path
-            fill="#4779B6"
+            fill="var(--color-accent)"
             d="M5 19h2v3H5zM10 20h2v4h-2zM15 19h2v3h-2zM20 20h2v3h-2z"
           />
         )

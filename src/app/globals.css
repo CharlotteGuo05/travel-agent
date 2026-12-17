@@ -10,10 +10,9 @@
   --color-line: #d7dfe6;
   --color-surface: #ffffff;
   --color-canvas: #ffffff;
-  --color-accent: #006da8;
-  --color-sky-highlight: #00a6ff;
-  --color-mint: #d6e7f5;
-  --color-neutral-pill: #edf3f8;
+  --color-accent: #00a6ff;
+  --color-mint: color-mix(in srgb, var(--color-accent) 16%, white);
+  --color-neutral-pill: #eff0f2;
   --radius-card: 1.75rem;
   --shadow-card: 0 4px 16px rgb(0 0 0 / 5%);
   --text-label: 0.8125rem;
@@ -53,7 +52,6 @@ body:has([data-trip-detail]) main {
 
 body {
   min-height: 100svh;
-  background: var(--color-canvas);
   letter-spacing: -0.012em;
 }
 h1,
@@ -62,7 +60,7 @@ h3 {
   letter-spacing: -0.03em;
 }
 /* A neutral pearl canvas gives transparent edges contrast even without a cover. */
-body:has([data-trip-detail]) {
+body {
   background:
     radial-gradient(ellipse at 6% 10%, #fff9, transparent 44%),
     linear-gradient(
@@ -143,8 +141,8 @@ body:has([data-trip-detail]) {
     0 2px 6px #21283810;
 }
 .glass-pill.booked {
-  background: #e3f7ebc9;
-  color: #156140;
+  background: var(--color-mint);
+  color: var(--color-ink);
 }
 .glass-pill.pending {
   background: #edeef2bc;
@@ -164,7 +162,7 @@ body:has([data-trip-detail]) {
 .day-tile[aria-pressed="true"],
 .picker-choice[aria-pressed="true"],
 .glass-pill[aria-pressed="true"] {
-  background: linear-gradient(145deg, #fff, #f7fbff80);
+  background: linear-gradient(145deg, #fff, #ffffff80);
   color: var(--color-accent);
   box-shadow:
     0 3px 9px #19263817,
@@ -178,10 +176,10 @@ body:has([data-trip-detail]) {
   width: 40%;
   height: 3px;
   border-radius: 2px;
-  background: var(--color-sky-highlight);
+  background: var(--color-accent);
 }
 .trip-timeline [aria-pressed="true"] svg {
-  color: var(--color-sky-highlight);
+  stroke-width: 2.5;
 }
 .trip-tools {
   min-width: 0;
@@ -273,13 +271,24 @@ html {
     max-height: calc(100dvh - 32px);
     overflow: auto;
   }
-  [data-trip-detail]:not(:has([data-comments])) .map-canvas {
-    height: clamp(320px, calc(100dvh - 110px), 1000px);
+  /* The stop sheet takes only its measured height. Keep the map zoom and width. */
+  [data-trip-detail]:not(:has([data-comments])) .trip-map[data-ready] {
+    display: flex;
+    flex-direction: column;
+    height: min(calc(100dvh - 32px), 1078px);
   }
   [data-trip-detail]:not(:has([data-comments]))
-    .trip-map[data-expanded="true"]
-    .map-canvas {
-    height: max(220px, 48dvh);
+    .trip-map[data-ready]
+    .map-viewport {
+    flex: 1 0 160px;
+  }
+  [data-trip-detail]:not(:has([data-comments])) .map-canvas {
+    height: 100%;
+  }
+  .map-details {
+    flex: none;
+    max-height: 40dvh;
+    overflow-y: auto;
   }
 }
 
@@ -305,7 +314,6 @@ html {
   .travel-lens {
     display: none;
   }
-  body:has([data-trip-detail]),
   .trip-header,
   .floating-nav,
   .floating-nav a[aria-current="page"] span,
@@ -349,7 +357,7 @@ html {
   border: 2px solid white;
   border-radius: 999px;
   background: linear-gradient(160deg, #fffffffa, #eef1f4eb);
-  box-shadow: 0 3px 9px #1f476653;
+  box-shadow: 0 3px 9px #222b3c30;
   color: #192630;
   font:
     600 14px system-ui,

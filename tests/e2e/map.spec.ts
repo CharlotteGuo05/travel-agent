@@ -133,7 +133,25 @@ test("daily map retries independently, follows filters and opens the selected st
   await expect(map.locator('[data-kind="activity"]')).toHaveCount(1);
   await expect(map.locator('[data-kind="restaurant"]')).toHaveCount(1);
   await expect(map.getByText("Arrows")).toHaveCount(0);
+  const canvas = map.locator(".map-canvas");
+  const initial = await canvas.evaluate((el) =>
+    el.getBoundingClientRect().toJSON(),
+  );
   await map.getByTitle("restaurant · Pier").click();
+  const current = await canvas.evaluate((el) =>
+    el.getBoundingClientRect().toJSON(),
+  );
+  const sheet = await map
+    .locator(".map-details")
+    .evaluate((el) => el.getBoundingClientRect().toJSON());
+  expect(current.width).toBe(initial.width);
+  expect(current.y).toBe(initial.y);
+  if (await page.evaluate(() => matchMedia("(min-width: 960px)").matches)) {
+    expect(sheet.bottom).toBeCloseTo(initial.bottom, 0);
+    expect(sheet.top - current.bottom).toBeCloseTo(8, 0);
+  } else {
+    expect(current.height).toBe(initial.height);
+  }
   await expect(map.getByText("last street")).toBeVisible();
   await expect(
     map.getByRole("link", { name: "Open in Google Maps" }),
@@ -149,6 +167,9 @@ test("daily map retries independently, follows filters and opens the selected st
   );
   await map.getByRole("button", { name: "Close stop details" }).click();
   await expect(link).toHaveCount(0);
+  await expect
+    .poll(() => canvas.evaluate((el) => el.getBoundingClientRect().height))
+    .toBe(initial.height);
   await map.getByTitle("restaurant · Pier").click();
   await page.getByLabel("Filter by booking status").selectOption("booked");
   await expect(map.locator(".trip-map-pin")).toHaveCount(1);

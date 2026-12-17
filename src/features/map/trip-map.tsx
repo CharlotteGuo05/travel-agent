@@ -120,7 +120,7 @@ export function TripMap({
   return (
     <section
       aria-label="Trip map"
-      data-expanded={!!selected}
+      data-ready={layer ? "" : undefined}
       className="trip-map glass-widget min-w-0 rounded-card p-2"
     >
       <div className="flex min-h-11 items-center gap-2 px-2">
@@ -142,7 +142,7 @@ export function TripMap({
       <div
         className={
           layer
-            ? "mt-2 overflow-hidden rounded-[20px]"
+            ? "map-viewport mt-2 overflow-hidden rounded-[20px]"
             : "relative h-0 overflow-hidden"
         }
       >
@@ -188,7 +188,7 @@ export function TripMap({
         ),
       )}
       {layer && selected && (
-        <div className="relative mt-2 grid gap-3 rounded-2xl bg-surface p-3 pr-12 text-sm">
+        <div className="map-details glass glass-sheet relative mt-2 grid gap-3 rounded-2xl p-3 pr-12 text-sm">
           <button
             type="button"
             className="absolute top-1 right-1 grid size-11 place-items-center"
