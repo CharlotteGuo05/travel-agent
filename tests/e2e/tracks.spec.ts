@@ -535,6 +535,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await field("Name").fill("Updated flight");
   await dialog.getByRole("button", { name: "Continue" }).click();
   await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Updated flight")).toHaveCount(1);
   expect(
     (
