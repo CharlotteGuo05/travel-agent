@@ -14,6 +14,39 @@ import type { Located } from "./stops";
 
 const icons = { Walk: Footprints, Transit: TrainFront, Drive: Car };
 const failed: Estimates = { Walk: "error", Transit: "error", Drive: "error" };
+function routeHint(code: unknown) {
+  switch (code) {
+    case "MISSING_KEY":
+      return "No server key configured for routes.";
+    case "SERVICE_DISABLED":
+      return "Enable Routes API in the server key’s project.";
+    case "API_KEY_SERVICE_BLOCKED":
+      return "Allow Routes API on the server key.";
+    case "API_KEY_INVALID":
+      return "The server API key is invalid.";
+    case "API_KEY_IP_ADDRESS_BLOCKED":
+    case "API_KEY_HTTP_REFERRER_BLOCKED":
+      return "The key restrictions block server requests.";
+    case "BILLING_DISABLED":
+      return "Billing is disabled for Routes API.";
+    case "ACCESS_DENIED":
+    case "HTTP_403":
+    case "HTTP_401":
+      return "Google Routes denied access. Check the server key and project.";
+    case "HTTP_429":
+    case "RATE_LIMIT_EXCEEDED":
+    case "QUOTA_EXCEEDED":
+      return "Google Routes usage limit reached.";
+    case "HTTP_400":
+      return "Google Routes rejected the route request.";
+    case "TIMEOUT":
+      return "Google Routes timed out.";
+    case "NETWORK":
+      return "Could not reach Google Routes.";
+    default:
+      return "Route service unavailable.";
+  }
+}
 type Props = {
   day: string;
   tripId: string;
@@ -34,6 +67,7 @@ export function TravelOptions(props: Props) {
 function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Estimates>();
+  const [hint, setHint] = useState("");
   const [choice, choose] = useState<Mode>();
   const [attempt, retry] = useState(0);
   useEffect(() => {
@@ -46,8 +80,25 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
           body,
           signal: controller.signal,
         });
-        if (!response.ok) throw Error();
-        const result = await response.json();
+        const result = await response.json().catch(() => null);
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          setHint(
+            result?.code === "MISSING_KEY"
+              ? routeHint(result.code)
+              : response.status === 404
+                ? "Trip stops changed or unavailable. Refresh the trip."
+                : response.status === 401
+                  ? "Sign in again to see routes."
+                  : response.status === 403
+                    ? "Trip request blocked. Check the app origin."
+                    : "Trip route request failed (" + response.status + ").",
+          );
+          setData(failed);
+          return;
+        }
+        const issue = modes.map((m) => result?.issues?.[m]).find(Boolean);
+        if (issue) setHint(routeHint(issue));
         if (!controller.signal.aborted)
           setData(
             modes.every(
@@ -60,7 +111,10 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
               : failed,
           );
       } catch {
-        if (!controller.signal.aborted) setData(failed);
+        if (!controller.signal.aborted) {
+          setHint("Could not load routes. Check your connection.");
+          setData(failed);
+        }
       }
     }
     const observer = new IntersectionObserver(
@@ -121,6 +175,11 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
           );
         })}
       </div>
+      {hint && (
+        <span role="status" className="text-muted">
+          {hint}
+        </span>
+      )}
       <div
         aria-live="polite"
         className="flex flex-wrap items-center gap-x-2 text-muted"
@@ -137,6 +196,7 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
             type="button"
             className="min-h-11 font-semibold text-accent"
             onClick={() => {
+              setHint("");
               setData(undefined);
               retry((n) => n + 1);
             }}

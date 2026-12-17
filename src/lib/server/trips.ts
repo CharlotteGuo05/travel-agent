@@ -197,7 +197,7 @@ export async function tripRequest(
       const estimates = await travelTimes(a, b, request.signal);
       return estimates
         ? result(estimates)
-        : result({ error: "Routes unavailable." }, 503);
+        : result({ error: "Routes unavailable.", code: "MISSING_KEY" }, 503);
     }
     if (id && mode === "weather") {
       const cityId = Number(request.nextUrl.searchParams.get("cityId"));

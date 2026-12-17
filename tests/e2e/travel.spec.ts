@@ -53,7 +53,12 @@ test("compare a Chicago connection, retry and switch modes without editing track
     return r.fulfill({
       json:
         calls === 1
-          ? { Walk: null, Transit: 1200, Drive: "error" }
+          ? {
+              Walk: null,
+              Transit: 1200,
+              Drive: "error",
+              issues: { Drive: "API_KEY_SERVICE_BLOCKED" },
+            }
           : { Walk: 2100, Transit: 1200, Drive: null },
     });
   });
@@ -61,8 +66,14 @@ test("compare a Chicago connection, retry and switch modes without editing track
   const leg = page.getByRole("group", { name: "Travel from Museum to Dinner" });
   await leg.scrollIntoViewIfNeeded();
   await expect(leg.getByText("10 min to spare")).toBeVisible();
+  await expect(
+    leg.getByText("Allow Routes API on the server key."),
+  ).toBeVisible();
   await leg.getByRole("button", { name: "Retry route" }).click();
   await expect(leg.getByText("5 min late")).toBeVisible();
+  await expect(
+    leg.getByText("Allow Routes API on the server key."),
+  ).toHaveCount(0);
   await leg.getByRole("button", { name: /Transit/ }).click();
   await expect(leg.getByText("10 min to spare")).toBeVisible();
   await expect(leg.getByRole("button", { name: /Drive/ })).toBeDisabled();

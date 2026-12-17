@@ -87,6 +87,7 @@ test("Routes API uses the saved endpoint and time, keeping errors separate from 
     Walk: 2100,
     Transit: null,
     Drive: "error",
+    issues: { Drive: "HTTP_503" },
   });
   expect(api).toHaveBeenCalledTimes(3);
   expect(JSON.parse(String(api.mock.calls[0][1].body))).toMatchObject({
@@ -94,4 +95,31 @@ test("Routes API uses the saved endpoint and time, keeping errors separate from 
     destination: { placeId: "dinner" },
     departureTime: new Date(end * 1000).toISOString(),
   });
+});
+test("reuse the Places key and expose only known provider codes", async () => {
+  vi.stubEnv("GOOGLE_ROUTES_API_KEY", "");
+  vi.stubEnv("GOOGLE_PLACES_API_KEY", "test-places-key");
+  const api = vi.fn(async (_url: string, init: RequestInit) => {
+    const denied =
+      new Headers(init.headers).get("X-Goog-Api-Key") === "test-places-key";
+    return Response.json(
+      {
+        error: {
+          message: "private provider message",
+          details: [{ reason: "API_KEY_SERVICE_BLOCKED" }],
+        },
+      },
+      { status: denied ? 403 : 401 },
+    );
+  });
+  vi.stubGlobal("fetch", api);
+  const [a, b] = plan.stops;
+  const data = await travelTimes(a, b, new AbortController().signal);
+  expect(new Headers(api.mock.calls[0][1].headers).get("X-Goog-Api-Key")).toBe(
+    "test-places-key",
+  );
+  expect(data?.issues?.Walk).toBe("API_KEY_SERVICE_BLOCKED");
+  expect(JSON.stringify(data)).not.toMatch(
+    /test-places-key|private provider message/,
+  );
 });
