@@ -57,7 +57,12 @@ function Days({
   end: string;
   selected: string;
   select: (day: string) => void;
-  changed: (day: string, items: TrackSummary[], gallery?: string[]) => void;
+  changed: (
+    day: string,
+    items: TrackSummary[],
+    gallery: string[] | undefined,
+    dates: { startDate: string; endDate: string },
+  ) => void;
   tracks: TrackSummary[];
   tripId: string;
   zone: string;
@@ -632,10 +637,11 @@ export function TripHeader({
       </div>
       <Days
         cities={initial.destinations ?? []}
-        changed={(day, tracks, gallery) => {
+        changed={(day, tracks, gallery, dates) => {
           const next = {
             ...current.current,
             id: initial.id,
+            ...dates,
             tracks,
             gallery: gallery ?? current.current.gallery,
           };

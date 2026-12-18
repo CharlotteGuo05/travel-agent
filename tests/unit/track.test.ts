@@ -6,16 +6,13 @@ import {
   type Fields,
 } from "../../src/features/trip/track";
 const check = (patch: Partial<Fields>) =>
-  validateTrack(
-    { ...blankTrack, date: "2027-01-01", title: "Plan", ...patch },
-    "2027-01-01",
-    "2027-01-04",
-  );
+  validateTrack({ ...blankTrack, date: "2027-01-01", title: "Plan", ...patch });
 test("undated times and invalid ranges", () => {
   expect(check({})).toEqual({});
   expect(check({ endTime: "10:00" })).toHaveProperty("time");
   expect(check({ time: "10:00", endTime: "09:00" })).toHaveProperty("endTime");
-  expect(check({ date: "2027-02-01" })).toHaveProperty("date");
+  expect(check({ date: "2027-02-01" })).toEqual({});
+  expect(check({ date: "2027-02-29" })).toHaveProperty("date");
   expect(check({ kind: "hotel", endDate: "2027-01-01" })).toHaveProperty(
     "endDate",
   );
@@ -54,8 +51,8 @@ test("activity categories match the itinerary picker", () => {
   expect(check({ activityType: "unknown" })).toHaveProperty("activityType");
 });
 
-test("default checkout uses the next calendar day within the Trip", () => {
-  expect(checkoutDay("2028-02-28", "2028-03-01")).toBe("2028-02-29");
-  expect(checkoutDay("2027-12-31", "2028-01-01")).toBe("2028-01-01");
-  expect(checkoutDay("2027-01-02", "2027-01-02")).toBe("");
+test("default checkout uses the next calendar day even beyond the Trip", () => {
+  expect(checkoutDay("2028-02-28")).toBe("2028-02-29");
+  expect(checkoutDay("2027-12-31")).toBe("2028-01-01");
+  expect(checkoutDay("2027-01-02")).toBe("2027-01-03");
 });

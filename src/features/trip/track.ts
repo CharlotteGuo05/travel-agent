@@ -52,16 +52,14 @@ function validZone(value: string) {
     return false;
   }
 }
-export function checkoutDay(day: string, last: string) {
-  if (!validDate(day) || day >= last) return "";
+export function checkoutDay(day: string) {
+  if (!validDate(day) || day === "9999-12-31") return "";
   return new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
 }
-export function validateTrack(values: Fields, start: string, end: string) {
+export function validateTrack(values: Fields) {
   const errors: Problems = {};
   const flight = values.kind === "flight",
     hotel = values.kind === "hotel";
-  const inRange = (date: string) =>
-    validDate(date) && date >= start && date <= end;
   if (!kinds.some((k) => k.toLowerCase() === values.kind))
     errors.kind = "Choose a type.";
   if (values.activityType && !activityTypes.includes(values.activityType))
@@ -79,12 +77,11 @@ export function validateTrack(values: Fields, start: string, end: string) {
       errors[field] = "Use at most " + max + " characters.";
   }
   if (!values.title.trim()) errors.title = "Enter a name.";
-  if (!inRange(values.date)) errors.date = "Choose a date within this trip.";
+  if (!validDate(values.date)) errors.date = "Choose a valid date.";
   if (!validZone(values.timeZone))
     errors.timeZone = "Choose a valid time zone.";
   if (flight || hotel || values.endDate) {
-    if (!inRange(values.endDate))
-      errors.endDate = "Choose a date within this trip.";
+    if (!validDate(values.endDate)) errors.endDate = "Choose a valid date.";
     else if (!flight && values.endDate < values.date)
       errors.endDate = "End before start.";
     else if (hotel && values.endDate === values.date)

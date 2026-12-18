@@ -46,7 +46,12 @@ type Props = {
   track?: Track;
   event?: string;
   ending?: boolean;
-  changed: (day: string, tracks: Track[], gallery?: string[]) => void;
+  changed: (
+    day: string,
+    tracks: Track[],
+    gallery: string[] | undefined,
+    dates: { startDate: string; endDate: string },
+  ) => void;
 };
 
 export function TrackEditor(props: Props) {
@@ -216,7 +221,9 @@ function Editor({
     setDraft({
       ...blankTrack,
       kind,
-      endDate: kind === "hotel" ? checkoutDay(day, last) : "",
+      time: kind === "hotel" ? "15:00" : "",
+      endTime: kind === "hotel" ? "11:00" : "",
+      endDate: kind === "hotel" ? checkoutDay(day) : "",
       activityType: kind === "activity" ? "Other" : "",
       date: day,
       timeZone: zone,
@@ -276,7 +283,7 @@ function Editor({
     }
   }
   function issuesFor(keys: (keyof Fields)[]) {
-    const all = validateTrack(draft, first, last);
+    const all = validateTrack(draft);
     const found = Object.fromEntries(
       keys.filter((k) => all[k]).map((k) => [k, all[k]]),
     );
@@ -299,8 +306,14 @@ function Editor({
   }
   function set(key: keyof Fields, value: string) {
     const next = { ...draft, [key]: value };
-    if (key === "date" && hotel && (!next.endDate || next.endDate <= value))
-      next.endDate = checkoutDay(value, last);
+    if (
+      key === "date" &&
+      hotel &&
+      (!next.endDate ||
+        next.endDate <= value ||
+        (!base && next.endDate === checkoutDay(draft.date)))
+    )
+      next.endDate = checkoutDay(value);
     if (key === "kind") {
       next.endTimeZone =
         value === "flight" ? next.endTimeZone || next.timeZone : "";
@@ -384,7 +397,7 @@ function Editor({
         setMessage(linkError(booking));
         return;
       }
-      const issues = validateTrack(draft, first, last);
+      const issues = validateTrack(draft);
       setErrors(issues);
       if (Object.keys(issues).length) {
         correct(issues);
@@ -424,6 +437,7 @@ function Editor({
         remove ? day : ending ? data.item.endDate || day : data.item.date,
         data.tracks,
         data.gallery,
+        data.dates,
       );
     } catch {
       setMessage("Could not sync. Your entries are still here. Try again.");

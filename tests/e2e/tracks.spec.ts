@@ -315,7 +315,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
         });
         await expect(
           calendar.getByRole("button", { name: "2027-04-06" }),
-        ).toBeDisabled();
+        ).toBeEnabled();
         await calendar.getByRole("button", { name: "2027-04-02" }).click();
         await chooseTime("Reservation time", "19");
         await expect(field("End time")).toHaveCount(0);
@@ -324,7 +324,15 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
         await click("Continue");
         await click("Pending");
         await dateSelected("Check-in date");
-        await chooseTime("Check-in time", "15");
+        await expect(field("Check-in time")).toHaveText("15:00");
+        await expect(field("Check-out time")).toHaveText("11:00");
+        await expect(
+          days("Check-out date").getByRole("button", { name: "2027-04-03" }),
+        ).toHaveAttribute("aria-pressed", "true");
+        for (const name of ["2027-03-31", "2027-04-06"])
+          await expect(
+            days("Check-in date").getByRole("button", { name }),
+          ).toBeEnabled();
         await days("Check-out date")
           .getByRole("button", { name: "2027-04-04" })
           .click();
@@ -552,6 +560,46 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await expect(page.getByText("Updated flight")).toHaveCount(0);
   expect((await client.get(beforeDelete)).status()).toBe(404);
   expect((await (await client.get(endpoint)).json()).tracks).toHaveLength(3);
+  const stay = {
+    id: crypto.randomUUID(),
+    kind: "hotel",
+    title: "Extended stay",
+    status: "pending",
+    date: "2027-03-31",
+    endDate: "2027-04-06",
+    time: "15:00",
+    endTime: "11:00",
+    timeZone: "America/Denver",
+  };
+  const added = await client.post(endpoint, { headers, data: stay });
+  expect(added.status()).toBe(201);
+  const extended = { startDate: stay.date, endDate: stay.endDate };
+  const result = await added.json();
+  expect(result.dates).toEqual(extended);
+  const path = endpoint + "/" + stay.id;
+  const move = await client.patch(path, {
+    headers,
+    data: {
+      ...stay,
+      date: "2027-04-02",
+      endDate: "2027-04-08",
+      version: result.item.version,
+    },
+  });
+  expect(move.ok()).toBe(true);
+  const moved = await move.json();
+  expect(moved.dates).toEqual({ ...extended, endDate: "2027-04-08" });
+  expect(
+    (
+      await client.delete(path, {
+        headers,
+        data: { version: moved.item.version },
+      })
+    ).ok(),
+  ).toBe(true);
+  await page.reload();
+  for (const date of [/March 31, 2027/, /April 8, 2027/])
+    await expect(page.getByRole("button", { name: date })).toHaveCount(1);
 });
 
 test("one-click Editor invites, comment permissions, access changes and conflict protection", async ({
