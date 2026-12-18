@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Helvetica Neue", "Inter", system-ui, sans-serif;
+  --font-sans: -apple-system, "Inter", "Helvetica Neue", system-ui, sans-serif;
   --font-weight-semibold: 500;
   --font-weight-bold: 600;
   --radius-3xl: 2rem;
@@ -10,9 +10,14 @@
   --color-line: #d7dfe6;
   --color-surface: #ffffff;
   --color-canvas: #ffffff;
-  --color-accent: #385f81;
-  --color-mint: #d6e7f5;
-  --color-neutral-pill: #edf3f8;
+  --color-baby-blue: #b9dfff;
+  --color-accent: color-mix(
+    in srgb,
+    var(--color-baby-blue) 32%,
+    var(--color-ink)
+  );
+  --color-mint: color-mix(in srgb, var(--color-baby-blue) 55%, white);
+  --color-neutral-pill: #eff0f2;
   --radius-card: 1.75rem;
   --shadow-card: 0 4px 16px rgb(0 0 0 / 5%);
   --text-label: 0.8125rem;
@@ -42,10 +47,6 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-body:has([data-trip-detail]) {
-  background: var(--color-canvas);
-  color: var(--color-ink);
-}
 body:has([data-trip-detail]) > header {
   display: none;
 }
@@ -54,20 +55,8 @@ body:has([data-trip-detail]) main {
     calc(7rem + env(safe-area-inset-bottom));
 }
 
-@media (min-width: 960px) {
-  body:has([data-comments]) main {
-    --comments-width: clamp(340px, 34vw, 460px);
-    max-width: none;
-    padding-right: calc(var(--comments-width) + 2rem);
-  }
-  [data-comments] {
-    width: var(--comments-width);
-  }
-}
-
 body {
   min-height: 100svh;
-  background: var(--color-canvas);
   letter-spacing: -0.012em;
 }
 h1,
@@ -75,78 +64,130 @@ h2,
 h3 {
   letter-spacing: -0.03em;
 }
-/* White rim, soft lower edge and a small cast shadow on a white canvas. */
+/* A neutral pearl canvas gives transparent edges contrast even without a cover. */
+body {
+  background:
+    radial-gradient(ellipse at 6% 10%, #fff9, transparent 44%),
+    linear-gradient(
+      128deg,
+      transparent 34%,
+      #fff8 44%,
+      transparent 45% 69%,
+      #fff7 76%,
+      transparent 82%
+    ),
+    #e9ebef;
+  background-attachment: fixed;
+}
+[data-trip-detail] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+.trip-header,
+.floating-nav {
+  border-radius: var(--radius-card);
+  background: linear-gradient(125deg, #ffffffa8, #ffffff40 58%, #ffffff9e);
+  box-shadow: 0 8px 25px #222b3c0c;
+}
+.trip-header {
+  padding: 6px;
+}
+.floating-nav {
+  border-radius: 40px;
+}
+.travel-lens {
+  --lq-tint: rgb(255 255 255 / 82%);
+  --lq-tint-deep: rgb(255 255 255 / 44%);
+  opacity: 0.68;
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 1px #fff9;
+}
 .glass,
 .glass-widget,
 .glass-pill,
 .day-tile,
 .sky-action {
-  background: #f6f7f8;
-  border: 1px solid #ffffffed;
+  background: #fafafa;
+  border: 1px solid #ffffffdf;
   box-shadow:
-    inset 2px 3px 5px #fff,
-    inset -2px -3px 6px #34445409,
-    0 2px 3px #2633430c,
-    3px 7px 15px #26334313;
+    inset 0 1px 1px white,
+    inset 0 -1px 2px #ffffffad,
+    0 2px 4px #222b3c08,
+    0 7px 18px #222b3c0b;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .glass,
-  .glass-widget {
-    background: linear-gradient(145deg, #ffffffed, #eff1f3ba 58%, #fafafaee);
-    -webkit-backdrop-filter: blur(18px) saturate(90%);
-    backdrop-filter: blur(18px) saturate(90%);
+  .glass-widget,
+  .glass-pill,
+  .day-tile,
+  .sky-action {
+    background: linear-gradient(143deg, #ffffffbe, #ffffff44 56%, #ffffff8a);
   }
+  .glass,
   .glass-widget {
-    background: linear-gradient(148deg, #ffffffca, #f2f3f4db 60%, #f7f8f9e0);
-  }
-  .glass .glass,
-  .glass .glass-widget,
-  .glass-widget .glass-widget {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: blur(16px) saturate(110%);
+    backdrop-filter: blur(16px) saturate(110%);
   }
   .glass-sheet {
-    background: linear-gradient(148deg, #fff, #f5f6f7ed 55%, #fffffffa);
+    background: linear-gradient(135deg, #ffffffed, #f2f3f6db);
   }
-  .glass-pill,
-  .day-tile {
-    background: linear-gradient(145deg, #ffffffeb, #edeff1c9 70%, #f8f9fae6);
+  .trip-header .glass:not(.glass-sheet) {
+    background-color: #ffffff91;
   }
 }
 .glass-pill,
-.day-tile {
+.day-tile,
+.sky-action {
   box-shadow:
-    inset 1px 2px 3px white,
-    inset -1px -2px 3px #4553610a,
-    1px 3px 6px #26334315;
+    inset 0 1px 2px white,
+    0 2px 6px #21283810;
 }
-.glass-pill.countdown,
-.glass-pill.booked {
-  background: linear-gradient(145deg, #e0eef9, #bdd6eb);
-  color: #284b6a;
+.glass-pill.booked,
+.glass-pill.baby-action,
+.sky-action {
+  background: var(--color-baby-blue);
+  color: var(--color-ink);
 }
 .glass-pill.pending {
-  background: linear-gradient(145deg, #f1f6fb, #dae6f1);
-  color: #435e77;
+  background: #edeef2bc;
+  color: #505864;
 }
-.sky-action,
-.picker-choice[aria-pressed="true"],
+.glass-pill.countdown,
+.floating-nav a[aria-current="page"] {
+  color: var(--color-accent);
+}
+.floating-nav a[aria-current="page"] span {
+  background: var(--color-baby-blue);
+  box-shadow:
+    inset 0 1px 1px white,
+    0 2px 7px #17213114;
+}
 .day-tile[aria-pressed="true"],
-.glass-pill[aria-pressed="true"] {
-  background: linear-gradient(150deg, #e3f2ff, #b5d3ec 72%, #d3e7f6);
-  color: #244765;
-  border-color: #eef8ff;
-  box-shadow:
-    inset 1px 2px 3px white,
-    inset -2px -3px 5px #678aa220,
-    2px 4px 9px #31495e22;
-}
 .picker-choice[aria-pressed="true"],
-.day-tile[aria-pressed="true"] {
-  color: #244765;
+.glass-pill[aria-pressed="true"] {
+  background:
+    linear-gradient(145deg, #ffffff80, transparent 52%, #ffffff35),
+    var(--color-baby-blue);
+  color: var(--color-ink);
   box-shadow:
-    inset 2px 3px 5px #43668535,
-    inset -2px -3px 5px #ffffffbd;
+    inset 0 2px 3px #ffffffcc,
+    inset 0 -2px 4px #1926380d,
+    0 3px 8px #19263815;
+}
+.trip-timeline [aria-pressed="true"] svg {
+  stroke-width: 2.5;
+  border-radius: 50%;
+  background: var(--color-baby-blue);
+  box-shadow: 0 0 0 4px var(--color-baby-blue);
+}
+.trip-tools {
+  min-width: 0;
+}
+.trip-tools .glass-widget {
+  margin-top: 12px;
 }
 @media (hover: hover) {
   .sky-action:enabled:hover,
@@ -164,7 +205,7 @@ select {
   outline-offset: -3px;
 }
 .sky-cover {
-  background: linear-gradient(145deg, #fcfcfc, #eceef0 65%, #f8f9fa);
+  background: linear-gradient(145deg, #ffffff70, #e4e6eb57 65%, #ffffff5c);
 }
 .floating-nav {
   bottom: calc(12px + env(safe-area-inset-bottom));
@@ -185,6 +226,74 @@ html {
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
+@media (min-width: 960px) {
+  .floating-nav {
+    inset: 20px auto 20px 16px;
+    width: 80px;
+    overflow-y: auto;
+  }
+  .floating-nav > .nav-links {
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px 0;
+  }
+  body > header,
+  body > main,
+  body:has([data-trip-detail]) main {
+    margin-left: 112px;
+    max-width: none;
+    padding-inline: var(--spacing-gutter);
+  }
+  body:has([data-trip-detail]) main {
+    padding-bottom: 24px;
+  }
+  body:has([data-comments]) main {
+    --comments-width: clamp(340px, 29vw, 460px);
+    padding-right: calc(var(--comments-width) + 2rem);
+  }
+  [data-comments] {
+    width: var(--comments-width);
+    inset: 16px 12px 16px auto;
+    border-radius: var(--radius-card);
+  }
+  [data-trip-detail] {
+    max-width: 1680px;
+  }
+}
+/* Move the same live map to the right without remounting or duplicating requests. */
+@media (min-width: 960px) {
+  [data-trip-detail]:not(:has([data-comments])) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+  [data-trip-detail]:not(:has([data-comments])) .trip-map {
+    grid-area: 1 / 2 / 4 / 3;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+  }
+  /* The stop sheet takes only its measured height. Keep the map zoom and width. */
+  [data-trip-detail]:not(:has([data-comments])) .trip-map[data-ready] {
+    display: flex;
+    flex-direction: column;
+    height: min(calc(100dvh - 32px), 1078px);
+  }
+  [data-trip-detail]:not(:has([data-comments]))
+    .trip-map[data-ready]
+    .map-viewport {
+    flex: 1 0 160px;
+  }
+  [data-trip-detail]:not(:has([data-comments])) .map-canvas {
+    height: 100%;
+  }
+  .map-details {
+    flex: none;
+    max-height: 40dvh;
+    overflow-y: auto;
+  }
+}
+
 @keyframes lift {
   from {
     opacity: 0;
@@ -204,6 +313,13 @@ html {
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .travel-lens {
+    display: none;
+  }
+  .trip-header,
+  .floating-nav,
+  .floating-nav a[aria-current="page"] span,
+  .trip-header .glass:not(.glass-sheet),
   body,
   .glass,
   .glass-widget,
@@ -217,6 +333,7 @@ html {
   .glass-pill.countdown,
   .glass-pill.pending,
   .glass-pill.booked,
+  .glass-pill.baby-action,
   .glass .glass {
     background: Canvas;
     color: CanvasText;
@@ -242,9 +359,9 @@ html {
   padding: 0 8px;
   border: 2px solid white;
   border-radius: 999px;
-  background: linear-gradient(160deg, #5587ac, #274f72);
-  box-shadow: 0 3px 9px #1f476653;
-  color: white;
+  background: linear-gradient(160deg, #fffffffa, #eef1f4eb);
+  box-shadow: 0 3px 9px #222b3c30;
+  color: #192630;
   font:
     600 14px system-ui,
     sans-serif;

@@ -120,7 +120,8 @@ export function TripMap({
   return (
     <section
       aria-label="Trip map"
-      className="glass-widget mt-4 rounded-card p-2"
+      data-ready={layer ? "" : undefined}
+      className="trip-map glass-widget min-w-0 rounded-card p-2"
     >
       <div className="flex min-h-11 items-center gap-2 px-2">
         <h3 className="mr-auto flex items-center gap-2 text-sm font-semibold">
@@ -141,11 +142,15 @@ export function TripMap({
       <div
         className={
           layer
-            ? "mt-2 overflow-hidden rounded-[20px]"
+            ? "map-viewport mt-2 overflow-hidden rounded-[20px]"
             : "relative h-0 overflow-hidden"
         }
       >
-        <div ref={host} className="h-64 w-full sm:h-80" aria-hidden={!layer} />
+        <div
+          ref={host}
+          className="map-canvas h-64 w-full sm:h-80"
+          aria-hidden={!layer}
+        />
       </div>
       {!stops.length ? (
         <p className="px-2 pb-2 text-sm text-muted">
@@ -183,7 +188,7 @@ export function TripMap({
         ),
       )}
       {layer && selected && (
-        <div className="relative mt-2 grid gap-3 rounded-2xl bg-surface p-3 pr-12 text-sm">
+        <div className="map-details glass glass-sheet relative mt-2 grid gap-3 rounded-2xl p-3 pr-12 text-sm">
           <button
             type="button"
             className="absolute top-1 right-1 grid size-11 place-items-center"
@@ -236,7 +241,7 @@ export function TripMap({
                 <button
                   type="button"
                   disabled={!multiple}
-                  className={control + " w-fit text-accent disabled:opacity-50"}
+                  className={control + " baby-action w-fit disabled:opacity-50"}
                   onClick={() => select({ key, items: selected, origin: stop })}
                 >
                   Travel to

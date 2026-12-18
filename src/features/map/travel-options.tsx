@@ -169,7 +169,7 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
               className={
                 points
                   ? `grid min-h-12 content-center justify-items-center gap-0.5 rounded-2xl px-0.5 py-1 text-xs tabular-nums disabled:text-muted ${mode === m ? "sky-action font-semibold" : "glass-pill"}`
-                  : `flex min-h-11 items-center gap-2 text-sm tabular-nums ${mode === m ? "font-semibold text-[#246898]" : "text-muted"}`
+                  : `flex min-h-11 items-center gap-2 text-sm tabular-nums ${mode === m ? "font-semibold text-accent" : "text-muted"}`
               }
             >
               <Icon aria-hidden size={18} className="shrink-0" />
@@ -197,7 +197,7 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
         {data && modes.some((m) => data[m] === "error") && (
           <button
             type="button"
-            className="min-h-11 font-semibold text-accent"
+            className="glass-pill baby-action min-h-11 rounded-full px-3 font-semibold"
             onClick={() => {
               setHint("");
               setData(undefined);
@@ -209,7 +209,7 @@ function Comparison({ tripId, body, leg, points }: Props & { body: string }) {
         )}
         {points && mode && (
           <a
-            className="inline-flex min-h-11 items-center gap-1 font-semibold text-accent"
+            className="glass-pill baby-action inline-flex min-h-11 items-center gap-1 rounded-full px-3 font-semibold"
             href={directions(...points, mode)}
             target="_blank"
             rel="noreferrer"

@@ -133,12 +133,42 @@ test("daily map retries independently, follows filters and opens the selected st
   await expect(map.locator('[data-kind="activity"]')).toHaveCount(1);
   await expect(map.locator('[data-kind="restaurant"]')).toHaveCount(1);
   await expect(map.getByText("Arrows")).toHaveCount(0);
+  const canvas = map.locator(".map-canvas");
+  const initial = await canvas.evaluate((el) =>
+    el.getBoundingClientRect().toJSON(),
+  );
   await map.getByTitle("restaurant · Pier").click();
+  await expect(map.locator(".map-details")).toBeVisible();
+  // Read both rectangles in one layout pass after React opens the sheet.
+  const { current, sheet } = await map.evaluate((el) => {
+    const rect = (selector: string) =>
+      el.querySelector(selector)!.getBoundingClientRect().toJSON();
+    return { current: rect(".map-canvas"), sheet: rect(".map-details") };
+  });
+  expect(current.width).toBe(initial.width);
+  expect(current.y).toBe(initial.y);
+  if (await page.evaluate(() => matchMedia("(min-width: 960px)").matches)) {
+    expect(sheet.bottom).toBeCloseTo(initial.bottom, 0);
+    expect(sheet.top - current.bottom).toBeCloseTo(8, 0);
+  } else {
+    expect(current.height).toBe(initial.height);
+  }
   await expect(map.getByText("last street")).toBeVisible();
   await expect(
     map.getByRole("link", { name: "Open in Google Maps" }),
   ).toHaveAttribute("href", /query_place_id=last/);
-  await map.getByRole("button", { name: "Travel to" }).click();
+  const travel = map.getByRole("button", { name: "Travel to" });
+  const booked = page.locator(".trip-timeline .booked").first();
+  for (const property of ["background-color", "color"]) {
+    await expect(travel).toHaveCSS(
+      property,
+      await booked.evaluate(
+        (el, key) => getComputedStyle(el).getPropertyValue(key),
+        property,
+      ),
+    );
+  }
+  await travel.click();
   await expect(map.getByText("Select another pin on the map.")).toBeVisible();
   await map.getByTitle("activity · Harbor").click();
   await map.getByRole("button", { name: /Drive/ }).click();
@@ -149,6 +179,9 @@ test("daily map retries independently, follows filters and opens the selected st
   );
   await map.getByRole("button", { name: "Close stop details" }).click();
   await expect(link).toHaveCount(0);
+  await expect
+    .poll(() => canvas.evaluate((el) => el.getBoundingClientRect().height))
+    .toBe(initial.height);
   await map.getByTitle("restaurant · Pier").click();
   await page.getByLabel("Filter by booking status").selectOption("booked");
   await expect(map.locator(".trip-map-pin")).toHaveCount(1);
