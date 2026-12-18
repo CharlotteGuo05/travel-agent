@@ -138,12 +138,13 @@ test("daily map retries independently, follows filters and opens the selected st
     el.getBoundingClientRect().toJSON(),
   );
   await map.getByTitle("restaurant · Pier").click();
-  const current = await canvas.evaluate((el) =>
-    el.getBoundingClientRect().toJSON(),
-  );
-  const sheet = await map
-    .locator(".map-details")
-    .evaluate((el) => el.getBoundingClientRect().toJSON());
+  await expect(map.locator(".map-details")).toBeVisible();
+  // Read both rectangles in one layout pass after React opens the sheet.
+  const { current, sheet } = await map.evaluate((el) => {
+    const rect = (selector: string) =>
+      el.querySelector(selector)!.getBoundingClientRect().toJSON();
+    return { current: rect(".map-canvas"), sheet: rect(".map-details") };
+  });
   expect(current.width).toBe(initial.width);
   expect(current.y).toBe(initial.y);
   if (await page.evaluate(() => matchMedia("(min-width: 960px)").matches)) {
