@@ -14,8 +14,8 @@ const month = new Intl.DateTimeFormat("en-US", {
 export function TrackDays({
   label,
   value,
-  first,
-  last,
+  first: startDay,
+  last: endDay,
   onChange,
   error,
 }: {
@@ -27,6 +27,14 @@ export function TrackDays({
   error?: string;
 }) {
   const selected = useRef<HTMLButtonElement>(null);
+  const first =
+    startDay === "1000-01-01"
+      ? startDay
+      : new Date(Date.parse(startDay) - ms).toISOString().slice(0, 10);
+  const last =
+    endDay === "9999-12-31"
+      ? endDay
+      : new Date(Date.parse(endDay) + ms).toISOString().slice(0, 10);
   const count = 1 + (Date.parse(last) - Date.parse(first)) / ms;
   const index = validDate(value)
     ? (Date.parse(value) - Date.parse(first)) / ms
@@ -39,7 +47,7 @@ export function TrackDays({
       row.scrollLeft =
         item.offsetLeft - (row.clientWidth - item.clientWidth) / 2;
     }
-  }, [value]);
+  }, [value, first, last]);
   return (
     <div className="min-w-0" role="group" aria-label={label}>
       <p className="mb-2 text-sm font-medium">{label}</p>
@@ -66,13 +74,7 @@ export function TrackDays({
             </button>
           );
         })}
-        <DatePicker
-          label={label}
-          value={value}
-          min={first}
-          max={last}
-          onChange={onChange}
-        >
+        <DatePicker label={label} value={value || startDay} onChange={onChange}>
           <button
             type="button"
             className="glass-pill flex w-28 shrink-0 items-center gap-1 rounded-xl border border-line px-2 text-xs font-medium"

@@ -204,7 +204,6 @@ export function draw(
       marker.append(label);
       marker.addEventListener("gmp-click", () => choose(group));
     }
-    fit();
     return { dispose, fit, pins };
   } catch (error) {
     dispose();

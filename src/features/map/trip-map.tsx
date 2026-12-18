@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   LocateFixed,
@@ -69,6 +69,26 @@ export function TripMap({
     destination = activeSelection?.destination;
   const multiple = current && groups(current.points).length > 1;
   const layer = current?.layer;
+  // The loading viewport is collapsed. Allow Maps to process its resize
+  // before fitting this day's pins, then preserve manual pans and zooms.
+  useLayoutEffect(() => {
+    const container = host.current;
+    if (!container || !layer) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!container.clientWidth || !container.clientHeight) return;
+        observer.disconnect();
+        layer.fit();
+      });
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [layer]);
   useEffect(() => {
     const container = host.current;
     const planned: Stop[] = JSON.parse(encoded);
