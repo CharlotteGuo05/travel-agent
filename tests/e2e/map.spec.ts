@@ -82,7 +82,11 @@ test("daily map retries independently, follows filters and opens the selected st
     class Canvas {
       constructor(public host: HTMLElement) {}
       fitBounds() {
-        return true;
+        const viewport = this.host.parentElement!;
+        this.host.dataset.fitHeight = String(viewport.clientHeight);
+        this.host.dataset.fitCount = String(
+          Number(this.host.dataset.fitCount ?? 0) + 1,
+        );
       }
       setZoom() {
         return true;
@@ -137,6 +141,22 @@ test("daily map retries independently, follows filters and opens the selected st
   const initial = await canvas.evaluate((el) =>
     el.getBoundingClientRect().toJSON(),
   );
+  const days = page
+    .getByRole("group", { name: "Trip days" })
+    .getByRole("button");
+  await days.nth(1).click();
+  await expect(map.getByTitle("Check-in · Harbor Inn")).toBeVisible();
+  const fits = await canvas.getAttribute("data-fit-count");
+  await days.first().click();
+  await expect(map.locator(".trip-map-pin")).toHaveCount(2);
+  await expect(canvas).toHaveAttribute(
+    "data-fit-count",
+    String(Number(fits) + 1),
+  );
+  await expect(canvas).toHaveAttribute(
+    "data-fit-height",
+    String(Math.round(initial.height)),
+  );
   await map.getByTitle("restaurant · Pier").click();
   await expect(map.locator(".map-details")).toBeVisible();
   // Read both rectangles in one layout pass after React opens the sheet.
@@ -186,9 +206,6 @@ test("daily map retries independently, follows filters and opens the selected st
   await page.getByLabel("Filter by booking status").selectOption("booked");
   await expect(map.locator(".trip-map-pin")).toHaveCount(1);
   await expect(map.getByText("last street")).toHaveCount(0);
-  const days = page
-    .getByRole("group", { name: "Trip days" })
-    .getByRole("button");
   await days.nth(1).click();
   await expect(map.getByTitle("Check-in · Harbor Inn")).toBeVisible();
   await days.nth(2).click();

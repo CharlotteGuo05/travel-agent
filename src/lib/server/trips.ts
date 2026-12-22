@@ -245,12 +245,12 @@ export async function tripRequest(
       const data = await request.json().catch(() => null);
       if (
         !/^[A-Z0-9]{2,3}\d{1,4}[A-Z]?$/.test(data?.number ?? "") ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(data?.date ?? "")
+        !validDate(data?.date ?? "")
       )
         return result({ error: "Check your flight number and date." }, 422);
       const allowed = await database().query(
-        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and $3::date between t.start_date and t.end_date and ${canEdit}`,
-        [hash, id, data.date],
+        `select 1 from travel.trips t join travel.sessions s on ${validSession} where t.id=$2 and ${canEdit}`,
+        [hash, id],
       );
       if (!allowed.rowCount) return result({ error: "Trip unavailable." }, 403);
       const options = await lookup(data.date, data.number).catch(

@@ -43,11 +43,16 @@ export async function tracks(
     const {
       rows: [index],
     } = await client.query(
-      `select ${galleryIndex} as gallery from travel.trips t join travel.sessions s on s.token_hash=$1 where t.id=$2`,
+      `select ${galleryIndex} as gallery,t.start_date::text as "startDate",t.end_date::text as "endDate" from travel.trips t join travel.sessions s on s.token_hash=$1 where t.id=$2`,
       [hash, tripId],
     );
     return result(
-      { item, gallery: index.gallery, tracks: rows.map((r) => r.item) },
+      {
+        item,
+        gallery: index.gallery,
+        dates: { startDate: index.startDate, endDate: index.endDate },
+        tracks: rows.map((r) => r.item),
+      },
       code,
     );
   }
@@ -138,7 +143,7 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     if (!flight) {
       f.endTimeZone = f.airline = f.flightNumber = f.departure = f.arrival = "";
     }
-    const issues = validateTrack(f, access.first, access.last);
+    const issues = validateTrack(f);
     if (Object.keys(issues).length) return invalid(issues);
     if (existing && !trackId) {
       if (
@@ -177,6 +182,15 @@ select (a at time zone $5) at time zone $5 <> a as gap,
       return invalid({
         endTime: "Arrival or end must be after the start across time zones.",
       });
+    // The parent row is locked. Extend it before the track date trigger runs.
+    const days = [f.date, f.endDate || f.date].sort();
+    if (days[0] < access.first || days[1] > access.last) {
+      await client.query(
+        `update travel.trips set start_date=least(start_date,$2::date),
+         end_date=greatest(end_date,$3::date) where id=$1`,
+        [tripId, ...days],
+      );
+    }
     const columns =
       "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at,activity_type,google_place_id";
     const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8),$19,$20`;
