@@ -18,6 +18,8 @@ export const blankTrack = {
   kind: "activity",
   title: "",
   status: "pending",
+  planningState: "itinerary",
+  estimatedMinutes: "",
   date: "",
   time: "",
   timeZone: "UTC",
@@ -77,9 +79,22 @@ export function validateTrack(values: Fields) {
       errors[field] = "Use at most " + max + " characters.";
   }
   if (!values.title.trim()) errors.title = "Enter a name.";
-  if (!validDate(values.date)) errors.date = "Choose a valid date.";
+  if (!["itinerary", "wishlist"].includes(values.planningState))
+    errors.planningState = "Choose where to save.";
+  if (
+    values.estimatedMinutes &&
+    (!/^[1-9]\d{0,9}$/.test(values.estimatedMinutes) ||
+      Number(values.estimatedMinutes) > 2147483647)
+  )
+    errors.estimatedMinutes = "Enter a positive duration in minutes.";
   if (!validZone(values.timeZone))
     errors.timeZone = "Choose a valid time zone.";
+  if (values.planningState === "wishlist") {
+    if (values.date || values.endDate || values.time || values.endTime)
+      errors.date = "Wishlist items are unscheduled.";
+    return errors;
+  }
+  if (!validDate(values.date)) errors.date = "Choose a valid date.";
   if (flight || hotel || values.endDate) {
     if (!validDate(values.endDate)) errors.endDate = "Choose a valid date.";
     else if (!flight && values.endDate < values.date)
@@ -115,4 +130,23 @@ export function validateTrack(values: Fields) {
   )
     errors.endTime = "End after the start time.";
   return errors;
+}
+
+export function wishlistGroups(tracks: Track[]) {
+  return ["flight", "hotel", "restaurant", "activity"]
+    .map((kind) => ({
+      kind,
+      items: tracks
+        .filter(
+          (t) =>
+            t.planningState === "wishlist" &&
+            (t.kind === "reservation" ? "activity" : t.kind) === kind,
+        )
+        .sort(
+          (a, b) =>
+            (b.createdEpoch ?? 0) - (a.createdEpoch ?? 0) ||
+            a.id.localeCompare(b.id),
+        ),
+    }))
+    .filter((group) => group.items.length);
 }

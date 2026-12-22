@@ -367,3 +367,61 @@ html {
     sans-serif;
   white-space: nowrap;
 }
+
+.trip-wishlist {
+  min-width: 0;
+  background: var(--color-surface, white);
+  overflow: hidden;
+}
+.wish-handle {
+  display: none;
+}
+[data-trip-detail]:has([data-comments]) .trip-wishlist {
+  display: none;
+}
+@media (min-width: 960px) {
+  [data-trip-detail]:has(.trip-wishlist):not(:has([data-comments])) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) clamp(
+        208px,
+        19vw,
+        300px
+      );
+  }
+  .trip-wishlist {
+    grid-area: 1 / 3 / 4 / 4;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+  }
+}
+@media (max-width: 959.98px) {
+  .trip-wishlist {
+    position: fixed;
+    inset: auto 14px calc(5.6rem + env(safe-area-inset-bottom));
+    margin-inline: auto;
+    max-width: 38rem;
+    z-index: 9;
+    box-shadow: 0 4px 24px #20385622;
+    background: white;
+  }
+  .wish-handle {
+    display: flex;
+    touch-action: none;
+  }
+  .wish-heading,
+  .trip-wishlist[data-expanded="false"] .wish-body {
+    display: none;
+  }
+  .wish-body {
+    max-height: 54dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  body:has(.trip-wishlist) main {
+    padding-bottom: calc(11rem + env(safe-area-inset-bottom));
+  }
+  html:has(.trip-wishlist) {
+    scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom));
+  }
+}

@@ -43,6 +43,7 @@ type Props = {
   last: string;
   day: string;
   zone: string;
+  wishlist?: boolean;
   track?: Track;
   event?: string;
   ending?: boolean;
@@ -77,7 +78,7 @@ export function TrackEditor(props: Props) {
         ) : (
           <Button className="ml-auto">
             <Plus size={16} />
-            Add to Trip
+            {props.wishlist ? "Add to Wishlist" : "Add to Itinerary"}
           </Button>
         )}
       </Dialog.Trigger>
@@ -131,6 +132,7 @@ function Editor({
   day,
   zone,
   ending,
+  wishlist = false,
   track,
   changed,
   saving,
@@ -143,7 +145,8 @@ function Editor({
 }) {
   const [draft, setDraft] = useState<Fields>(() => ({
     ...blankTrack,
-    date: day,
+    planningState: wishlist ? "wishlist" : "itinerary",
+    date: wishlist ? "" : day,
     timeZone: zone,
     endTimeZone: zone,
     ...track,
@@ -166,7 +169,7 @@ function Editor({
     "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-transparent px-3 py-2 text-base font-normal";
   const [steps, setSteps] = useState<Step[]>(track ? ["review"] : ["options"]);
   const step = steps[steps.length - 1];
-  const quick = simple && !base && !steps.includes("review");
+  const quick = !wishlist && simple && !base && !steps.includes("review");
   const finish = quick && step === "time";
   const [options, setOptions] = useState<FlightInfo[]>([]);
   const [booking, setBooking] = useState<Booking>(emptyBooking);
@@ -221,18 +224,19 @@ function Editor({
     setDraft({
       ...blankTrack,
       kind,
-      time: kind === "hotel" ? "15:00" : "",
-      endTime: kind === "hotel" ? "11:00" : "",
-      endDate: kind === "hotel" ? checkoutDay(day) : "",
+      time: !wishlist && kind === "hotel" ? "15:00" : "",
+      endTime: !wishlist && kind === "hotel" ? "11:00" : "",
+      endDate: !wishlist && kind === "hotel" ? checkoutDay(day) : "",
       activityType: kind === "activity" ? "Other" : "",
-      date: day,
+      planningState: wishlist ? "wishlist" : "itinerary",
+      date: wishlist ? "" : day,
       timeZone: zone,
       endTimeZone: zone,
     });
     setImported(false);
     setBooking(emptyBooking);
     requestId.current = "";
-    go(kind === "flight" ? "date" : "details");
+    go(!wishlist && kind === "flight" ? "date" : "details");
   }
   function loadFlight(info: FlightInfo) {
     setDraft((prev) => ({ ...prev, ...info }));
@@ -434,7 +438,11 @@ function Editor({
       }
       close();
       changed(
-        remove ? day : ending ? data.item.endDate || day : data.item.date,
+        remove || wishlist
+          ? day
+          : ending
+            ? data.item.endDate || day
+            : data.item.date,
         data.tracks,
         data.gallery,
         data.dates,
@@ -454,13 +462,13 @@ function Editor({
       {draft.location && draft.location !== draft.title && (
         <span>{draft.location}</span>
       )}
-      {flight && (
+      {flight && (draft.departure || draft.arrival) && (
         <span>
           {draft.departure} → {draft.arrival}
         </span>
       )}
       <span>
-        {draft.date} {draft.time || "Anytime"}
+        {wishlist ? "Wishlist" : draft.date + " " + (draft.time || "Anytime")}
       </span>
       {(draft.endDate || draft.endTime) && (
         <span>
@@ -517,6 +525,23 @@ function Editor({
     if (searching || saving || resolving) return;
     if (finish) {
       void submit();
+      return;
+    }
+    if (step === "details" && wishlist) {
+      if (
+        !issuesFor([
+          "title",
+          "location",
+          "activityType",
+          "notes",
+          "bring",
+          "airline",
+          "flightNumber",
+          "departure",
+          "arrival",
+        ])
+      )
+        go(base || steps.includes("review") ? "review" : "status");
       return;
     }
     if (step === "details" && simple) {
@@ -617,7 +642,9 @@ function Editor({
                       : "Reservation"
               : step === "review" && base
                 ? "Edit Trip Track"
-                : labels[step]}
+                : step === "options" && wishlist
+                  ? "Add to Wishlist"
+                  : labels[step]}
         </Dialog.Title>
         {steps.length > 1 && (
           <Dialog.Close
@@ -639,6 +666,11 @@ function Editor({
           disabled={saving || searching || resolving}
           className="grid min-w-0 grid-cols-1 gap-4"
         >
+          {step === "options" && (
+            <p className="text-center text-sm text-muted">
+              {wishlist ? "Wishlist · No date needed" : "Itinerary · " + day}
+            </p>
+          )}
           {step === "options" && (
             <div className="flex flex-wrap gap-2 pb-3">
               {(
@@ -730,11 +762,13 @@ function Editor({
                       ))}
                     </select>
                   </label>
-                  <div className="grid min-w-0 grid-cols-1 gap-3">
-                    {field("date", "Date", "date")}
-                    {field("time", "Time", "time")}
-                  </div>
-                  {field("title", "Itinerary title")}
+                  {!wishlist && (
+                    <div className="grid min-w-0 grid-cols-1 gap-3">
+                      {field("date", "Date", "date")}
+                      {field("time", "Time", "time")}
+                    </div>
+                  )}
+                  {field("title", wishlist ? "Name" : "Itinerary title")}
                   {field("notes", "Activity description", "textarea")}
                   <details open={errors.bring ? true : undefined}>
                     <summary className="cursor-pointer text-sm font-semibold">
@@ -753,7 +787,8 @@ function Editor({
                         ? "Restaurant name"
                         : "Name",
                   )}
-                  {!simple &&
+                  {!wishlist &&
+                    !simple &&
                     (!flight || base || steps.includes("review")) &&
                     field(
                       "date",
@@ -803,7 +838,7 @@ function Editor({
                     onClick={() => {
                       set("status", label.toLowerCase());
                       go(
-                        activity
+                        activity || wishlist
                           ? label === "Booked"
                             ? "booking"
                             : "review"
@@ -897,13 +932,15 @@ function Editor({
                 >
                   Edit details
                 </button>
-                <button
-                  type="button"
-                  className={pill}
-                  onClick={() => go("time")}
-                >
-                  Edit times
-                </button>
+                {!wishlist && (
+                  <button
+                    type="button"
+                    className={pill}
+                    onClick={() => go("time")}
+                  >
+                    Edit times
+                  </button>
+                )}
                 <button
                   type="button"
                   className={pill + " capitalize"}
@@ -983,6 +1020,12 @@ function Editor({
             <p role="status" className="text-xs text-muted">
               Using Trip local time. Location time unavailable.
             </p>
+          )}
+          {(step === "review" || finish) && (
+            <DurationPills
+              value={draft.estimatedMinutes}
+              change={(v) => set("estimatedMinutes", v)}
+            />
           )}
           {message && step !== "failed" && (
             <p role="alert" className="text-sm text-red-800">
@@ -1069,7 +1112,9 @@ function Editor({
                         ? "Saving…"
                         : base
                           ? "Save changes"
-                          : "Add to Trip"
+                          : wishlist
+                            ? "Add to Wishlist"
+                            : "Add to Itinerary"
                       : step === "booking" &&
                           !filesOf(booking).length &&
                           !booking.gmail &&
@@ -1083,5 +1128,62 @@ function Editor({
         </fieldset>
       </form>
     </div>
+  );
+}
+
+const durations = ["15", "30", "45", "60", "90", "120", "180"];
+function DurationPills({
+  value,
+  change,
+}: {
+  value: string;
+  change: (v: string) => void;
+}) {
+  const [custom, showCustom] = useState(!!value && !durations.includes(value));
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm font-semibold">
+        Estimated duration{" "}
+        <span className="font-normal text-muted">· Optional</span>
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {[...durations, "Custom"].map((n) => {
+          const other = n === "Custom";
+          const active = other ? custom : !custom && value === n;
+          return (
+            <button
+              type="button"
+              key={n}
+              aria-pressed={active}
+              className="glass-pill min-h-11 rounded-full bg-neutral-pill px-3 text-sm aria-pressed:bg-baby-blue aria-pressed:ring-1 aria-pressed:ring-accent"
+              onClick={() => {
+                showCustom(other && !active);
+                change(other || active ? "" : n);
+              }}
+            >
+              {other
+                ? n
+                : Number(n) % 60 === 0
+                  ? Number(n) / 60 + " hr"
+                  : n + " min"}
+            </button>
+          );
+        })}
+      </div>
+      {custom && (
+        <label className="text-sm">
+          Minutes{" "}
+          <input
+            className="min-h-11 w-28 rounded-xl border border-line px-3"
+            inputMode="numeric"
+            value={value}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (!v || /^[1-9]\d{0,8}$/.test(v)) change(v);
+            }}
+          />
+        </label>
+      )}
+    </fieldset>
   );
 }

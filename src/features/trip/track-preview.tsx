@@ -265,7 +265,9 @@ export function TrackPreview({
                 {t.title}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted">
-                {t.kind === "hotel" ? (
+                {t.planningState === "wishlist" ? (
+                  "Wishlist"
+                ) : t.kind === "hotel" ? (
                   <>
                     <span className="block">
                       Check-in · {t.date} {t.time || "Anytime"}
@@ -289,6 +291,8 @@ export function TrackPreview({
                       : ""}
                   </>
                 )}
+                {t.estimatedMinutes &&
+                  " · " + t.estimatedMinutes + " min estimated"}{" "}
               </Dialog.Description>
             </div>
             <Dialog.Close

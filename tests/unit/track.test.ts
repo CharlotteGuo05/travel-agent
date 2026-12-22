@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   blankTrack,
   checkoutDay,
+  wishlistGroups,
   validateTrack,
   type Fields,
 } from "../../src/features/trip/track";
@@ -55,4 +56,36 @@ test("default checkout uses the next calendar day even beyond the Trip", () => {
   expect(checkoutDay("2028-02-28")).toBe("2028-02-29");
   expect(checkoutDay("2027-12-31")).toBe("2028-01-01");
   expect(checkoutDay("2027-01-02")).toBe("2027-01-03");
+});
+
+test("wishlist accepts undated ideas independently of booking and validates duration", () => {
+  for (const kind of ["flight", "hotel", "restaurant", "activity"]) {
+    const idea = {
+      kind,
+      planningState: "wishlist",
+      date: "",
+      status: "booked",
+    };
+    expect(check(idea)).toEqual({});
+    expect(check({ ...idea, time: "10:00" })).toHaveProperty("date");
+    for (const estimatedMinutes of ["0", "-1", "2.5", "9999999999"])
+      expect(check({ ...idea, estimatedMinutes })).toHaveProperty(
+        "estimatedMinutes",
+      );
+  }
+});
+test("wishlist groups by type, then creation time, without changing input", () => {
+  const items = ["activity", "hotel", "hotel", "flight"].map((kind, i) => ({
+    ...blankTrack,
+    kind,
+    version: 1,
+    id: String(i),
+    createdEpoch: i,
+    planningState: "wishlist",
+  }));
+  expect(
+    wishlistGroups([...items, { ...items[0], planningState: "itinerary" }]).map(
+      (g) => g.items.map((t) => t.id),
+    ),
+  ).toEqual([["3"], ["2", "1"], ["0"]]);
 });
