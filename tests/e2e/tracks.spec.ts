@@ -600,6 +600,63 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await page.reload();
   for (const date of [/March 31, 2027/, /April 8, 2027/])
     await expect(page.getByRole("button", { name: date })).toHaveCount(1);
+  await selectDay("April 2, 2027");
+  await entry("Check-in · Example Hotel")
+    .getByRole("button", { name: "Add rest" })
+    .click();
+  await expect(dialog.getByLabel("Check-in time")).toHaveCount(0);
+  await expect(dialog.getByLabel("Check-out time")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "1 hr", exact: true }).click();
+  await save();
+  await expect(entry("Hotel rest · Example Hotel")).toContainText(
+    "60 min estimated",
+  );
+  await expect(entry("Check-in · Example Hotel").locator("time")).toHaveText(
+    "15:00",
+  );
+  await page.getByRole("button", { name: "Add to Itinerary" }).click();
+  await dialog.getByRole("button", { name: "Hotel", exact: true }).click();
+  await dialog.getByRole("button", { name: "Rest", exact: true }).click();
+  const options = dialog.getByRole("group", { name: "Hotels in this trip" });
+  await expect(options.getByRole("button")).toHaveCount(1);
+  if (process.env.TIMELINE_SCREENSHOTS)
+    await dialog.screenshot({
+      path:
+        "/tmp/rest-options-" + (await page.evaluate(() => innerWidth)) + ".png",
+    });
+  await options.getByRole("button", { name: /Example Hotel/ }).click();
+  await expect(
+    dialog.getByText("Example Hotel", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "30 min", exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await field("Location").fill("Lakeside Inn");
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "30 min", exact: true }).click();
+  if (process.env.TIMELINE_SCREENSHOTS)
+    await dialog.screenshot({
+      path: "/tmp/rest-" + (await page.evaluate(() => innerWidth)) + ".png",
+    });
+  await save();
+  await expect(entry("Hotel rest · Lakeside Inn")).toBeVisible();
+  await page.reload();
+  await expect(entry("Hotel rest · Lakeside Inn")).toContainText(
+    "30 min estimated",
+  );
+  const rests = (await (await client.get(endpoint)).json()).tracks.filter(
+    (t: { hotelMode: string }) => t.hotelMode === "rest",
+  );
+  expect(rests).toHaveLength(2);
+  for (const t of rests)
+    expect(t).toMatchObject({
+      kind: "hotel",
+      time: "",
+      endTime: "",
+      endDate: "",
+      date: "2027-04-02",
+    });
 });
 
 test("one-click Editor invites, comment permissions, access changes and conflict protection", async ({
@@ -991,4 +1048,126 @@ test("Wishlist saves undated ideas, groups by type and keeps the selected day", 
     await page.screenshot({
       path: "/tmp/wishlist-" + info.project.name + ".png",
     });
+
+  const move = page.getByRole("button", {
+    name: "Move Art museum",
+    exact: true,
+  });
+  const timeline = page.locator(".trip-timeline");
+  if (info.project.name === "desktop") {
+    await move.dragTo(timeline.getByText("No plans yet"));
+  } else {
+    await move.click();
+    await page.getByRole("button", { name: "Morning", exact: true }).click();
+  }
+  await expect(timeline.getByText("Art museum", { exact: true })).toBeVisible();
+  await expect(page.getByText(/· Saved/)).toBeVisible();
+  await page.reload();
+  await expect(timeline.getByText("Art museum", { exact: true })).toBeVisible();
+  if (info.project.name === "mobile")
+    await expect(timeline.getByText("Morning", { exact: true })).toBeVisible();
+  if (info.project.name === "desktop")
+    await move.dragTo(list.getByRole("heading", { level: 2 }));
+  else {
+    await move.click();
+    await page.getByRole("button", { name: "Move to Wishlist" }).click();
+  }
+  await expect(page.getByText("Moved to Wishlist · Saved")).toBeVisible();
+  await expect(timeline.getByText("No plans yet")).toBeVisible();
+  const saved = (
+    await (await client.get(endpoint + "?planning_state=wishlist")).json()
+  ).tracks;
+  expect(
+    saved.find((t: { title: string }) => t.title === "Art museum"),
+  ).toMatchObject({ estimatedMinutes: "60", version: 3 });
+
+  const day = "2027-04-02";
+  const fixed = {
+    id: crypto.randomUUID(),
+    kind: "restaurant",
+    title: "Dinner",
+    date: day,
+    time: "19:00",
+    status: "booked",
+    timeZone: "America/Denver",
+  };
+  const result = await client.post(endpoint, { headers, data: fixed });
+  expect(result.status()).toBe(201);
+  const patch = (id: string, version: number, day: string, signature = "") =>
+    client.patch(endpoint + "/" + id, {
+      headers,
+      data: { version, move: { day }, signature },
+    });
+  expect((await patch(fixed.id, 1, "2027-04-03")).status()).toBe(422);
+  expect((await patch(fixed.id, 1, "")).status()).toBe(200);
+  expect((await patch(fixed.id, 1, day)).status()).toBe(409);
+  expect((await patch(fixed.id, 2, "2027-04-03")).status()).toBe(422);
+  const restore = await patch(fixed.id, 2, day);
+  expect(restore.status()).toBe(200);
+  expect((await restore.json()).tracks).toContainEqual(
+    expect.objectContaining(fixed),
+  );
+  const idea = saved.find((t: { title: string }) => t.title === "Art museum");
+  expect((await patch(idea.id, 3, day)).status()).toBe(409);
+  if (info.project.name === "desktop") {
+    await page.reload();
+    await move.click();
+    await page.getByRole("button", { name: "Before Dinner" }).click();
+    await expect(page.getByText(/· Saved/)).toBeVisible();
+    await expect(timeline.locator("li[aria-label]")).toHaveText([
+      /Art museum/,
+      /Dinner/,
+    ]);
+    await move.click();
+    await page.getByRole("button", { name: /Add to end/ }).click();
+    await expect(timeline.locator("li[aria-label]")).toHaveText([
+      /Dinner/,
+      /Art museum/,
+    ]);
+    await expect(page.getByText(/· Saved/)).toBeVisible();
+    await page.reload();
+    await expect(timeline.locator("li[aria-label]")).toHaveText([
+      /Dinner/,
+      /Art museum/,
+    ]);
+    await move.click();
+    await page.getByLabel("Move to date").fill("2027-04-03");
+    await page.getByRole("button", { name: "Move to 2027-04-03" }).click();
+    await expect(page.getByText("Added to 2027-04-03 · Saved")).toBeVisible();
+    await expect(timeline.getByText("Dinner", { exact: true })).toHaveCount(0);
+    expect(
+      (await (await client.get(endpoint + "?date=2027-04-03")).json()).tracks,
+    ).toContainEqual(
+      expect.objectContaining({ id: idea.id, date: "2027-04-03", time: "" }),
+    );
+  }
+  if (info.project.name === "mobile") {
+    await page.reload();
+    await timeline.scrollIntoViewIfNeeded();
+    await open();
+    await move.scrollIntoViewIfNeeded();
+    const cdp = await page.context().newCDPSession(page);
+    const box = await move.boundingBox();
+    const point = { x: box!.x + 12, y: box!.y + 14 };
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point],
+    });
+    await expect(page.getByText("Drop at end")).toBeVisible();
+    const dest = await timeline
+      .getByText("Dinner", { exact: true })
+      .boundingBox();
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: dest!.x + 12, y: dest!.y + 6 }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(page.getByText(/· Saved/)).toBeVisible();
+    await expect(
+      timeline.getByText("Art museum", { exact: true }),
+    ).toBeVisible();
+  }
 });

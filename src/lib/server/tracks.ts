@@ -1,3 +1,9 @@
+import {
+  placement,
+  daySignature,
+  bands,
+  type Target,
+} from "../../features/trip/placement";
 import { attachFiles } from "./booking-files";
 import { filesOf } from "../../features/trip/booking";
 import "server-only";
@@ -15,7 +21,7 @@ import { database } from "./database";
 import { result } from "./auth";
 
 export const trackJSON = `json_build_object(
-'startEpoch',extract(epoch from x.starts_at),'endEpoch',extract(epoch from x.ends_at),'createdEpoch',extract(epoch from x.created_at),
+'hotelMode',case when x.hotel_rest then 'rest' else '' end,'rank',x.sort_key,'band',x.time_band,'savedDay',x.saved_schedule->>'day','startEpoch',extract(epoch from x.starts_at),'endEpoch',extract(epoch from x.ends_at),'createdEpoch',extract(epoch from x.created_at),
 'id',x.id,'version',x.version,'title',x.title,'planningState',x.planning_state,'estimatedMinutes',coalesce(x.estimated_duration_minutes::text,''),'date',coalesce(x.local_date::text,''),'kind',x.kind,'status',x.status,
 'activityType',coalesce(x.activity_type,''),'placeId',coalesce(x.google_place_id,''),'location',coalesce(x.location,''),'time',coalesce(to_char(x.starts_at at time zone x.time_zone,'HH24:MI'),''),
 'timeZone',x.time_zone,'endDate',coalesce(x.end_date::text,''),'endTime',coalesce(to_char(x.ends_at at time zone coalesce(x.end_time_zone,x.time_zone),'HH24:MI'),''),
@@ -130,6 +136,82 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
         return complete();
       }
     }
+    async function position(target: Target) {
+      const rows = await client.query(
+        "select " +
+          trackJSON +
+          " as item from travel.trip_tracks x where trip_id=$1 and (local_date=$2 or end_date=$2)",
+        [tripId, target.day],
+      );
+      const items = rows.rows.map((r) => r.item);
+      if (data.signature !== daySignature(items, target.day)) return null;
+      try {
+        return placement(items, id, target);
+      } catch {
+        return null;
+      }
+    }
+    if (trackId && data.move) {
+      const t = existing.item;
+      const target: Target = data.move;
+      const conflict = () =>
+        result(
+          { error: "Schedule changed. Refresh before moving again." },
+          409,
+        );
+      if (target.day === "") {
+        if (t.planningState === "wishlist") return conflict();
+        await client.query(
+          `update travel.trip_tracks set planning_state='wishlist',
+          saved_schedule=case when starts_at is not null or end_date is not null then
+          jsonb_build_object('day',local_date,'end',end_date,'startAt',starts_at,'endAt',ends_at,'zone',time_zone,'endZone',end_time_zone) end,
+          local_date=null,end_date=null,starts_at=null,ends_at=null,sort_key=null,time_band=null
+          where trip_id=$1 and id=$2`,
+          [tripId, id],
+        );
+      } else {
+        if (
+          typeof target.day !== "string" ||
+          !validDate(target.day) ||
+          target.day < access.first ||
+          target.day > access.last ||
+          (target.band && !bands.includes(target.band))
+        )
+          return result({ error: "Choose a day in this trip." }, 422);
+        if (t.time || t.endDate)
+          return result({ error: "Edit the fixed dates or times first." }, 422);
+        if (t.savedDay) {
+          if (target.day !== t.savedDay || target.before || target.band)
+            return result(
+              { error: "Restore this item on its original date first." },
+              422,
+            );
+          const restored = await client.query(
+            `update travel.trip_tracks set planning_state='itinerary',
+          local_date=$3,end_date=(saved_schedule->>'end')::date,starts_at=(saved_schedule->>'startAt')::timestamptz,
+          ends_at=(saved_schedule->>'endAt')::timestamptz,time_zone=saved_schedule->>'zone',end_time_zone=saved_schedule->>'endZone',saved_schedule=null
+          where trip_id=$1 and id=$2 and ((saved_schedule->>'end') is null or (saved_schedule->>'end')::date between $4 and $5)`,
+            [tripId, id, target.day, access.first, access.last],
+          );
+          if (!restored.rowCount)
+            return result(
+              {
+                error:
+                  "Extend Trip dates before restoring this stay or flight.",
+              },
+              422,
+            );
+        } else {
+          const pos = await position(target);
+          if (!pos) return conflict();
+          await client.query(
+            "update travel.trip_tracks set planning_state='itinerary',local_date=$3,sort_key=$4,time_band=$5 where trip_id=$1 and id=$2",
+            [tripId, id, target.day, pos.rank, pos.band],
+          );
+        }
+      }
+      return complete();
+    }
     if (data.booking !== undefined && !validBooking(data.booking))
       return result(
         {
@@ -140,6 +222,8 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     const f = { ...blankTrack };
     for (const k of Object.keys(f) as (keyof Fields)[])
       f[k] = typeof data[k] === "string" ? data[k].trim() : "";
+    if (data.hotelMode === undefined)
+      f.hotelMode = existing?.item.hotelMode ?? "";
     if (data.planningState === undefined)
       f.planningState = existing?.item.planningState ?? "itinerary";
     if (data.estimatedMinutes === undefined)
@@ -152,7 +236,22 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     if (!flight) {
       f.endTimeZone = f.airline = f.flightNumber = f.departure = f.arrival = "";
     }
-    const issues = validateTrack(f);
+    if (existing && trackId && existing.item.planningState !== f.planningState)
+      return result({ error: "Use Move to change placement." }, 422);
+    if (
+      existing?.item.savedDay &&
+      flight &&
+      (!f.airline || !f.flightNumber || !f.departure || !f.arrival)
+    )
+      return result(
+        {
+          error: "Restore this flight before changing required flight details.",
+        },
+        422,
+      );
+    const issues = validateTrack(
+      Object.assign({}, f, { rank: existing?.item.rank }),
+    );
     if (Object.keys(issues).length) return invalid(issues);
     if (existing && !trackId) {
       if (
@@ -203,9 +302,28 @@ select (a at time zone $5) at time zone $5 <> a as gap,
         [tripId, ...days],
       );
     }
+    const keepOrder = existing && existing.item.date === f.date && !f.time;
+    let order = keepOrder ? existing.item.rank : null,
+      band = keepOrder ? existing.item.band : null;
+    if (
+      !trackId &&
+      data.insert &&
+      !f.time &&
+      f.date &&
+      data.insert.day === f.date
+    ) {
+      const pos = await position(data.insert);
+      if (!pos)
+        return result(
+          { error: "Insertion point changed. Refresh and try again." },
+          409,
+        );
+      order = pos.rank;
+      band = pos.band;
+    }
     const columns =
-      "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at,activity_type,google_place_id,planning_state,estimated_duration_minutes";
-    const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8),$19,$20,$21,$22::integer`;
+      "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at,activity_type,google_place_id,planning_state,estimated_duration_minutes,sort_key,time_band,hotel_rest";
+    const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8),$19,$20,$21,$22::integer,$23,$24,$25`;
     const params = [
       tripId,
       id,
@@ -229,12 +347,15 @@ select (a at time zone $5) at time zone $5 <> a as gap,
       f.placeId || null,
       f.planningState,
       f.estimatedMinutes || null,
+      order,
+      band,
+      f.hotelMode === "rest",
     ];
     const {
       rows: [saved],
     } = await client.query(
       trackId
-        ? `update travel.trip_tracks as x set (${columns})=(${values}) where trip_id=$1 and id=$2 and version=$23 returning ${trackJSON} as item`
+        ? `update travel.trip_tracks as x set (${columns})=(${values}) where trip_id=$1 and id=$2 and version=$26 returning ${trackJSON} as item`
         : `insert into travel.trip_tracks as x (trip_id,id,${columns}) values ($1,$2,${values}) returning ${trackJSON} as item`,
       trackId ? [...params, data.version] : params,
     );

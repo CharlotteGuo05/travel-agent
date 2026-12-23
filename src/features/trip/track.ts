@@ -16,6 +16,7 @@ export const activityTypes = [
 ];
 export const blankTrack = {
   kind: "activity",
+  hotelMode: "",
   title: "",
   status: "pending",
   planningState: "itinerary",
@@ -43,6 +44,9 @@ export type Track = Fields & {
   startEpoch?: number | null;
   endEpoch?: number | null;
   createdEpoch?: number;
+  rank?: number | null;
+  band?: string | null;
+  savedDay?: string | null;
 };
 export type Problems = Partial<Record<keyof Fields, string>>;
 
@@ -89,12 +93,34 @@ export function validateTrack(values: Fields) {
     errors.estimatedMinutes = "Enter a positive duration in minutes.";
   if (!validZone(values.timeZone))
     errors.timeZone = "Choose a valid time zone.";
+  if (values.hotelMode && (!hotel || values.hotelMode !== "rest"))
+    errors.hotelMode = "Invalid hotel option.";
+  if (hotel && values.hotelMode === "rest") {
+    if (values.time || values.endTime || values.endDate)
+      errors.time = "Use estimated duration for a rest.";
+    if (
+      values.planningState === "itinerary"
+        ? !validDate(values.date)
+        : !!values.date
+    )
+      errors.date = "Check the rest date.";
+    return errors;
+  }
   if (values.planningState === "wishlist") {
     if (values.date || values.endDate || values.time || values.endTime)
       errors.date = "Wishlist items are unscheduled.";
     return errors;
   }
   if (!validDate(values.date)) errors.date = "Choose a valid date.";
+  if (
+    (flight || hotel) &&
+    !values.time &&
+    !values.endTime &&
+    !values.endDate &&
+    "rank" in values &&
+    values.rank != null
+  )
+    return errors;
   if (flight || hotel || values.endDate) {
     if (!validDate(values.endDate)) errors.endDate = "Choose a valid date.";
     else if (!flight && values.endDate < values.date)
@@ -149,4 +175,25 @@ export function wishlistGroups(tracks: Track[]) {
         ),
     }))
     .filter((group) => group.items.length);
+}
+
+export function restHotels(tracks: Track[], day: string) {
+  function priority(t: Track) {
+    if (t.planningState === "wishlist") return 2;
+    return t.date <= day && day <= (t.endDate || t.date) ? 0 : 1;
+  }
+  const unique = new Map<string, Track>();
+  for (const hotel of tracks
+    .filter((t) => t.kind === "hotel" && t.hotelMode !== "rest")
+    .sort((a, b) => priority(a) - priority(b))) {
+    const key =
+      hotel.placeId ||
+      JSON.stringify([
+        hotel.title.trim().toLowerCase(),
+        hotel.location.trim().toLowerCase(),
+        hotel.timeZone,
+      ]);
+    if (!unique.has(key)) unique.set(key, hotel);
+  }
+  return [...unique.values()];
 }

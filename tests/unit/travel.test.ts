@@ -3,6 +3,7 @@ import { blankTrack } from "../../src/features/trip/track";
 import { dayPlan } from "../../src/features/map/stops";
 import {
   routeBefore,
+  fastest,
   margin,
   travelDuration,
 } from "../../src/features/map/travel";
@@ -138,4 +139,51 @@ test("travel times and buffers use hours above 60 minutes", () => {
   ]);
   expect(margin(0, 4500)).toBe("1 hr 15 min late");
   expect(margin(8400, 1200)).toBe("2 hr to spare");
+});
+
+import { scheduleNote, legKey } from "../../src/features/map/travel";
+import { placement, marker } from "../../src/features/trip/placement";
+test("both legs and the flexible stay count between fixed anchors", () => {
+  const start = { ...a, endEpoch: end };
+  const finish = { ...b, startEpoch: end + 7200 };
+  const pos = placement([start, finish], "x", {
+    day,
+    before: b.id,
+    band: "Afternoon",
+  });
+  const x = {
+    ...blankTrack,
+    ...pos,
+    date: day,
+    id: "x",
+    version: 1,
+    placeId: "shop",
+    estimatedMinutes: "90",
+  };
+  const { events, stops } = dayPlan([x, finish, start], day);
+  expect(events.map((e) => e.track.id)).toEqual(["a", "x", "b"]);
+  expect(marker(events[1])).toBe("Afternoon");
+  expect(events[1].instant).toBeNull();
+  const [first, last] = [1, 2].map((i) => {
+    const leg = routeBefore(events, stops, i);
+    if (!leg || leg === "missing") throw Error();
+    return legKey(leg);
+  });
+  const times = { [first]: 720, [last]: 1500 };
+  expect(scheduleNote(events, stops, 2, times)).toContain("7 min late");
+  times[last] = 600;
+  expect(scheduleNote(events, stops, 2, times)).toContain("8 min to spare");
+  expect(scheduleNote(events, stops, 2, {})).toContain("Not enough");
+  x.estimatedMinutes = "";
+  expect(scheduleNote(events, stops, 2, times)).toContain("Not enough");
+});
+
+test("the fastest available mode wins until a traveler picks one", () => {
+  const routes = { Walk: 1800, Transit: 900, Drive: 600 };
+  expect(fastest(routes)).toBe("Drive");
+  expect(fastest(routes, "Walk")).toBe("Walk");
+  expect(fastest({ ...routes, Drive: "error" }, "Drive")).toBe("Transit");
+  expect(
+    fastest({ Walk: null, Transit: "error", Drive: null }),
+  ).toBeUndefined();
 });

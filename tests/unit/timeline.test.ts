@@ -90,3 +90,18 @@ test("one flight card carries both local times unless another item interrupts th
     "Arrival",
   );
 });
+
+import { periods } from "../../src/features/trip/placement";
+test("the three timeline periods split at noon and 18:00", () => {
+  const rows = ["05:00", "11:59", "12:00", "17:59", "18:00", "23:59"].map(
+    (time) => ({ ...timelineForDay([flight], day)[0], time }),
+  );
+  expect(periods(rows)).toEqual([
+    "Morning",
+    "Morning",
+    "Afternoon",
+    "Afternoon",
+    "Evening",
+    "Evening",
+  ]);
+});

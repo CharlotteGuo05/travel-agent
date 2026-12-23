@@ -43,6 +43,10 @@ type Props = {
   last: string;
   day: string;
   zone: string;
+  insert?: import("./placement").Target;
+  signature?: string;
+  hotels: Track[];
+  restAt?: Track;
   wishlist?: boolean;
   track?: Track;
   event?: string;
@@ -66,7 +70,23 @@ export function TrackEditor(props: Props) {
       }}
     >
       <Dialog.Trigger asChild>
-        {props.track ? (
+        {props.restAt ? (
+          <button
+            type="button"
+            className="glass-pill relative mt-3 inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-accent"
+          >
+            <Plus size={16} />
+            Add rest
+          </button>
+        ) : props.insert ? (
+          <button
+            type="button"
+            className="grid size-9 place-items-center rounded-full text-muted hover:bg-baby-blue"
+            aria-label="Add here"
+          >
+            <Plus size={15} />
+          </button>
+        ) : props.track ? (
           <button
             aria-label={["Edit", props.event, props.track.title]
               .filter(Boolean)
@@ -133,6 +153,10 @@ function Editor({
   zone,
   ending,
   wishlist = false,
+  restAt,
+  hotels,
+  insert,
+  signature,
   track,
   changed,
   saving,
@@ -150,6 +174,16 @@ function Editor({
     timeZone: zone,
     endTimeZone: zone,
     ...track,
+    ...(restAt
+      ? {
+          kind: "hotel",
+          hotelMode: "rest",
+          title: restAt.title,
+          placeId: restAt.placeId,
+          location: restAt.location,
+          timeZone: restAt.timeZone,
+        }
+      : {}),
   }));
   const [base, setBase] = useState(track);
   const [latest, setLatest] = useState<Track>();
@@ -160,6 +194,7 @@ function Editor({
   const activity = draft.kind === "activity";
   const flight = draft.kind === "flight",
     hotel = draft.kind === "hotel";
+  const rest = draft.hotelMode === "rest";
   const restaurant = draft.kind === "restaurant";
   const simple = restaurant || hotel;
   const [resolving, resolve] = useState(false);
@@ -167,7 +202,9 @@ function Editor({
   const lookup = useRef(0);
   const input =
     "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-transparent px-3 py-2 text-base font-normal";
-  const [steps, setSteps] = useState<Step[]>(track ? ["review"] : ["options"]);
+  const [steps, setSteps] = useState<Step[]>(
+    track || restAt ? ["review"] : ["options"],
+  );
   const step = steps[steps.length - 1];
   const quick = !wishlist && simple && !base && !steps.includes("review");
   const finish = quick && step === "time";
@@ -313,6 +350,7 @@ function Editor({
     if (
       key === "date" &&
       hotel &&
+      !rest &&
       (!next.endDate ||
         next.endDate <= value ||
         (!base && next.endDate === checkoutDay(draft.date)))
@@ -420,6 +458,8 @@ function Editor({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...draft,
+            insert,
+            signature,
             booking: remove
               ? undefined
               : await uploadBooking(tripId, booking, setMessage),
@@ -506,14 +546,14 @@ function Editor({
               resolve(false);
             });
         }
-        if (placeId && quick) go("status");
+        if (placeId && quick) go(rest ? "review" : "status");
         setDraft((prev) => ({
           ...prev,
           location,
           placeId,
           timeZone: useZone ? zone : prev.timeZone,
           title:
-            !flight && (!prev.title || prev.title === prev.location)
+            !flight && (quick || !prev.title || prev.title === prev.location)
               ? location
               : prev.title,
         }));
@@ -550,7 +590,7 @@ function Editor({
         return;
       }
       if (!issuesFor(["title", "location", "notes", "bring"]))
-        go(quick ? "status" : "review");
+        go(quick && !rest ? "status" : "review");
       return;
     }
     if (step === "date" && !issuesFor(["date", "location"])) go("number");
@@ -624,27 +664,29 @@ function Editor({
           tabIndex={-1}
           className="text-center text-lg font-semibold outline-none"
         >
-          {step === "time" && simple
-            ? hotel
-              ? "Hotel stay"
-              : "Reservation"
-            : step === "details"
+          {rest && step === "review"
+            ? "Hotel rest"
+            : step === "time" && simple
               ? hotel
-                ? "Hotel"
-                : flight
-                  ? "Flight"
-                  : draft.kind === "restaurant"
-                    ? "Restaurant"
-                    : activity
-                      ? base
-                        ? "Edit activity"
-                        : "Add an activity"
-                      : "Reservation"
-              : step === "review" && base
-                ? "Edit Trip Track"
-                : step === "options" && wishlist
-                  ? "Add to Wishlist"
-                  : labels[step]}
+                ? "Hotel stay"
+                : "Reservation"
+              : step === "details"
+                ? hotel
+                  ? "Hotel"
+                  : flight
+                    ? "Flight"
+                    : draft.kind === "restaurant"
+                      ? "Restaurant"
+                      : activity
+                        ? base
+                          ? "Edit activity"
+                          : "Add an activity"
+                        : "Reservation"
+                : step === "review" && base
+                  ? "Edit Trip Track"
+                  : step === "options" && wishlist
+                    ? "Add to Wishlist"
+                    : labels[step]}
         </Dialog.Title>
         {steps.length > 1 && (
           <Dialog.Close
@@ -687,7 +729,7 @@ function Editor({
                   key={kind}
                   onClick={() => start(kind)}
                 >
-                  <Icon size={17} />
+                  <Icon size={22} />
                   {label}
                 </button>
               ))}
@@ -746,6 +788,87 @@ function Editor({
           {step === "details" && (
             <>
               {activity && <h3 className="font-semibold">Activity details</h3>}
+              {hotel && !base && !restAt && (
+                <div
+                  role="group"
+                  aria-label="Hotel option"
+                  className="flex gap-2"
+                >
+                  {["Stay", "Rest"].map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className={
+                        pill +
+                        " aria-pressed:bg-baby-blue aria-pressed:ring-1 aria-pressed:ring-accent"
+                      }
+                      aria-pressed={(label === "Rest") === rest}
+                      onClick={() => {
+                        const isRest = label === "Rest";
+                        if (rest === isRest) return;
+                        setDraft((prev) => ({
+                          ...prev,
+                          hotelMode: isRest ? "rest" : "",
+                          time: isRest || wishlist ? "" : "15:00",
+                          endTime: isRest || wishlist ? "" : "11:00",
+                          endDate:
+                            isRest || wishlist ? "" : checkoutDay(prev.date),
+                        }));
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {rest && !base && !restAt && hotels.length > 0 && (
+                <div
+                  role="group"
+                  aria-label="Hotels in this trip"
+                  className="grid min-w-0 gap-2"
+                >
+                  <p className="text-sm font-semibold">Hotels in this trip</p>
+                  <div className="grid max-h-[30dvh] gap-2 overflow-y-auto p-1">
+                    {hotels.map((h) => (
+                      <button
+                        type="button"
+                        key={h.id}
+                        className="glass-widget flex min-h-14 items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-baby-blue"
+                        onClick={() => {
+                          lookup.current++;
+                          warn(false);
+                          setDraft((prev) => ({
+                            ...prev,
+                            title: h.title,
+                            location: h.location,
+                            placeId: h.placeId,
+                            timeZone: h.timeZone,
+                          }));
+                          go("review");
+                        }}
+                      >
+                        <BedDouble size={22} className="shrink-0 text-accent" />
+                        <span className="grid min-w-0 gap-0.5 wrap-anywhere">
+                          <strong>{h.title}</strong>
+                          {h.location && h.location !== h.title && (
+                            <span className="text-xs text-muted">
+                              {h.location}
+                            </span>
+                          )}
+                          <span className="text-xs text-muted">
+                            {h.planningState === "wishlist"
+                              ? "Wishlist"
+                              : h.date + (h.endDate ? " – " + h.endDate : "")}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted">
+                    Or search for another hotel
+                  </p>
+                </div>
+              )}
               {locationField}
               {activity ? (
                 <>
@@ -924,6 +1047,7 @@ function Editor({
           {step === "review" && (
             <>
               {summary}
+              {rest && !wishlist && field("date", "Rest date", "date")}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -932,7 +1056,7 @@ function Editor({
                 >
                   Edit details
                 </button>
-                {!wishlist && (
+                {!wishlist && !rest && (
                   <button
                     type="button"
                     className={pill}
@@ -941,7 +1065,7 @@ function Editor({
                     Edit times
                   </button>
                 )}
-                {!wishlist && (
+                {!wishlist && !rest && (
                   <button
                     type="button"
                     className={pill + " capitalize"}
