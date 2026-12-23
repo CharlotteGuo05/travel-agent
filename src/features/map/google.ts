@@ -28,10 +28,11 @@ type SDK = {
 };
 type MapsWindow = Window & {
   google?: { maps?: SDK };
+  tripMapsLoad?: Promise<SDK>;
   tripMapReady?: () => void;
   gm_authFailure?: () => void;
 };
-let loading: Promise<SDK> | undefined;
+
 function timeout<T>(task: Promise<T>) {
   let timer: number;
   return Promise.race([
@@ -57,13 +58,11 @@ async function load() {
         v: "weekly",
       });
     try {
-      await timeout(
-        new Promise<void>((resolve, reject) => {
-          w.tripMapReady = resolve;
-          script.onerror = () => reject(Error("Maps unavailable"));
-          document.head.append(script);
-        }),
-      );
+      await new Promise<void>((resolve, reject) => {
+        w.tripMapReady = resolve;
+        script.onerror = () => reject(Error("Maps unavailable"));
+        document.head.append(script);
+      });
     } catch (error) {
       script.remove();
       throw error;
@@ -73,16 +72,17 @@ async function load() {
   }
   const sdk = w.google?.maps;
   if (!sdk) throw Error("Maps unavailable");
-  await timeout(
-    Promise.all(
-      ["maps", "marker", "places"].map((name) => sdk.importLibrary(name)),
-    ),
+  await Promise.all(
+    ["maps", "marker", "places"].map((name) => sdk.importLibrary(name)),
   );
   return sdk;
 }
 export function loadMaps() {
-  return (loading ??= load().catch((error) => {
-    loading = undefined;
+  // A slow script can still execute after its element is removed. Share the
+  // pending load across retries, route changes and development hot reloads.
+  const w = window as MapsWindow;
+  return (w.tripMapsLoad ??= load().catch((error) => {
+    delete w.tripMapsLoad;
     throw error;
   }));
 }
