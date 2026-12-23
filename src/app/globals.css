@@ -260,40 +260,48 @@ html {
     max-width: 1680px;
   }
 }
-/* Move the same live map to the right without remounting or duplicating requests. */
+/* Keep one live map across desktop, mobile and the comments view. */
+.planning-rail {
+  display: contents;
+}
 @media (min-width: 960px) {
   [data-trip-detail]:not(:has([data-comments])) {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto auto 1fr;
   }
-  [data-trip-detail]:not(:has([data-comments])) .trip-map {
+  [data-trip-detail]:not(:has([data-comments])) .planning-rail {
     grid-area: 1 / 2 / 4 / 3;
     position: sticky;
     top: 16px;
-    max-height: calc(100dvh - 32px);
-    overflow: auto;
+    display: grid;
+    gap: 1.25rem;
+    height: calc(100dvh - 32px);
+    grid-template-rows: minmax(0, 1fr);
   }
-  /* The stop sheet takes only its measured height. Keep the map zoom and width. */
+  [data-trip-detail]:not(:has([data-comments]))
+    .planning-rail:has(.trip-wishlist) {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .planning-rail > * {
+    min-height: 0;
+    overflow-y: auto;
+  }
   [data-trip-detail]:not(:has([data-comments])) .trip-map[data-ready] {
     display: flex;
     flex-direction: column;
-    height: min(calc(100dvh - 32px), 1078px);
   }
-  [data-trip-detail]:not(:has([data-comments]))
-    .trip-map[data-ready]
-    .map-viewport {
-    flex: 1 0 160px;
+  [data-trip-detail]:not(:has([data-comments])) .map-viewport {
+    flex: 1 0 100px;
   }
   [data-trip-detail]:not(:has([data-comments])) .map-canvas {
     height: 100%;
   }
   .map-details {
     flex: none;
-    max-height: 40dvh;
+    max-height: 45%;
     overflow-y: auto;
   }
 }
-
 @keyframes lift {
   from {
     opacity: 0;
@@ -380,18 +388,7 @@ html {
   display: none;
 }
 @media (min-width: 960px) {
-  [data-trip-detail]:has(.trip-wishlist):not(:has([data-comments])) {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) clamp(
-        208px,
-        19vw,
-        300px
-      );
-  }
-  .trip-wishlist {
-    grid-area: 1 / 3 / 4 / 4;
-    position: sticky;
-    top: 16px;
-    max-height: calc(100dvh - 32px);
+  .planning-rail .trip-wishlist {
     overflow-y: auto;
   }
 }

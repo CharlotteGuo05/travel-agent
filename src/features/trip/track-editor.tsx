@@ -541,7 +541,7 @@ function Editor({
           "arrival",
         ])
       )
-        go(base || steps.includes("review") ? "review" : "status");
+        go("review");
       return;
     }
     if (step === "details" && simple) {
@@ -838,7 +838,7 @@ function Editor({
                     onClick={() => {
                       set("status", label.toLowerCase());
                       go(
-                        activity || wishlist
+                        activity
                           ? label === "Booked"
                             ? "booking"
                             : "review"
@@ -941,13 +941,15 @@ function Editor({
                     Edit times
                   </button>
                 )}
-                <button
-                  type="button"
-                  className={pill + " capitalize"}
-                  onClick={() => go("status")}
-                >
-                  {draft.status}
-                </button>
+                {!wishlist && (
+                  <button
+                    type="button"
+                    className={pill + " capitalize"}
+                    onClick={() => go("status")}
+                  >
+                    {draft.status}
+                  </button>
+                )}
                 {loaded && (
                   <button
                     type="button"

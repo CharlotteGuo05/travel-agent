@@ -937,7 +937,9 @@ test("Wishlist saves undated ideas, groups by type and keeps the selected day", 
     await click(kind);
     await dialog.getByLabel(label, { exact: true }).fill(title);
     await click("Continue");
-    await click("Pending");
+    await expect(
+      dialog.getByRole("button", { name: /^(Pending|Booked)$/i }),
+    ).toHaveCount(0);
     await click("30 min");
     await click("30 min");
     await expect(
@@ -956,6 +958,19 @@ test("Wishlist saves undated ideas, groups by type and keeps the selected day", 
     "activity",
   ]);
   await expect(list).toContainText("60 min");
+  await expect(list).not.toContainText(/pending|booked/i);
+  if (info.project.name === "desktop") {
+    const rail = await list.boundingBox();
+    const map = await page
+      .getByRole("region", { name: "Trip map" })
+      .boundingBox();
+    const day = await page.locator(".trip-tools").boundingBox();
+    expect(rail!.width).toBeCloseTo(day!.width, 0);
+    expect(map!.x).toBeCloseTo(rail!.x, 0);
+    expect(map!.width).toBeCloseTo(rail!.width, 0);
+    expect(map!.height).toBeCloseTo(rail!.height, 0);
+    expect(map!.y).toBeGreaterThan(rail!.y + rail!.height);
+  }
   await expect(page.getByText("No plans yet")).toBeVisible();
   await expect(
     page.getByRole("button", { name: /April 2, 2027/ }),

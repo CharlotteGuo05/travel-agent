@@ -259,7 +259,7 @@ export function TrackPreview({
                   (t.activityType && t.activityType !== "Other"
                     ? t.activityType
                     : t.kind)}{" "}
-                · {t.status}
+                {t.planningState !== "wishlist" && "· " + t.status}
               </p>
               <Dialog.Title className="text-xl font-semibold wrap-anywhere">
                 {t.title}

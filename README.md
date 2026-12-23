@@ -83,7 +83,7 @@ For private Supabase Storage photos, set SUPABASE_URL (HTTPS project origin), SU
 
 ## Wishlist
 
-Apply the wishlist migration before deploying. Existing Trip Tracks stay on the itinerary. Use **Add to Wishlist** in the desktop sidebar or expand Wishlist above the mobile navigation. Save a name without a date, even for a hotel or flight. Booking status and attachments stay independent of placement. Groups appear in Flight, Hotel, Restaurant, Activity order, newest first. Choose an optional duration at the final step or tap the selected pill again to clear it. Saved ideas do not extend Trip dates or create map stops.
+Apply the wishlist migration before deploying. Existing Trip Tracks stay on the itinerary. Use **Add to Wishlist** above the map in the right half of the desktop layout or expand Wishlist above the mobile navigation. Save a name without a date, even for a hotel or flight. Wishlist skips the booking status question. New ideas default to Pending. Manage status in the itinerary. Groups appear in Flight, Hotel, Restaurant, Activity order, newest first. Choose an optional duration at the final step or tap the selected pill again to clear it. Saved ideas do not extend Trip dates or create map stops.
 
 ## Trip Track editor
 
