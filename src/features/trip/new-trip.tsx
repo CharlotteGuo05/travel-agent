@@ -10,6 +10,7 @@ import { CalendarDays, ArrowUp, X } from "lucide-react";
 import { WeatherRows } from "./weather-rows";
 import { timelineRows } from "./timeline";
 import { TrackPreview, FlightTimes } from "./track-preview";
+import { wishlistGroups } from "./track";
 import { TrackEditor } from "./track-editor";
 import { Gallery } from "./gallery";
 import { Comments } from "./comments";
@@ -78,7 +79,15 @@ function Days({
     day: selected,
     changed,
   };
-  const { events, stops } = dayPlan(tracks, selected, filter);
+  const [expanded, expand] = useState(false);
+  const touchY = useRef(0);
+  const groups = wishlistGroups(tracks);
+  const total = groups.reduce((sum, g) => sum + g.items.length, 0);
+  const { events, stops } = dayPlan(
+    tracks.filter((t) => t.planningState !== "wishlist"),
+    selected,
+    filter,
+  );
   const items = timelineRows(events);
   const icons: Record<string, typeof MapPin> = {
     flight: PlaneTakeoff,
@@ -159,7 +168,82 @@ function Days({
         </div>
         <WeatherRows tripId={tripId} cities={cities} date={selected} />
       </div>
-      <TripMap tripId={tripId} stops={stops} day={selected} />
+      <div className="planning-rail">
+        {" "}
+        {tripId && (
+          <aside
+            aria-label="Wishlist"
+            className="trip-wishlist glass-widget rounded-card"
+            data-expanded={expanded}
+          >
+            <button
+              type="button"
+              className="wish-handle flex w-full items-center justify-between gap-3 px-5 py-3 font-semibold"
+              aria-expanded={expanded}
+              aria-controls="wish-list"
+              onClick={() => expand(!expanded)}
+              onTouchStart={(e) => {
+                touchY.current = e.touches[0].clientY;
+              }}
+              onTouchEnd={(e) => {
+                const delta = e.changedTouches[0].clientY - touchY.current;
+                if (Math.abs(delta) > 25) expand(delta < 0);
+              }}
+            >
+              <span>Wishlist · {total}</span>
+              <ArrowUp className={expanded ? "rotate-180" : ""} size={18} />
+            </button>
+            <div id="wish-list" className="wish-body grid gap-4 px-4 pb-4">
+              <h2 className="wish-heading pt-4 text-xl font-semibold">
+                Wishlist · {total}
+              </h2>
+              {editable && (
+                <div>
+                  <TrackEditor {...editor} wishlist />
+                </div>
+              )}
+              {!total && (
+                <p className="text-sm text-muted">
+                  Save ideas here before choosing a day.
+                </p>
+              )}
+              {groups.map(({ kind, items }) => {
+                const Icon = icons[kind];
+                return (
+                  <section className="grid min-w-0 gap-2" key={kind}>
+                    <h3 className="flex items-center gap-2 text-sm font-semibold capitalize">
+                      <Icon size={16} className="text-accent" />
+                      {kind}
+                    </h3>
+                    {items.map((t) => (
+                      <div
+                        key={t.id}
+                        className="relative rounded-2xl bg-neutral-pill px-3 py-3"
+                      >
+                        <TrackPreview track={t} tripId={tripId} />
+                        <div className="flex items-center justify-between gap-2">
+                          <strong className="text-sm wrap-anywhere">
+                            {t.title}
+                          </strong>
+                          {editable && (
+                            <TrackEditor {...editor} track={t} wishlist />
+                          )}
+                        </div>
+                        {t.estimatedMinutes && (
+                          <p className="mt-1 text-xs text-muted">
+                            {t.estimatedMinutes} min
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </section>
+                );
+              })}
+            </div>
+          </aside>
+        )}
+        <TripMap tripId={tripId} stops={stops} day={selected} />
+      </div>
       <div className="trip-timeline min-w-0">
         <h3 className="mb-2 text-lg font-semibold">
           {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
@@ -307,6 +391,11 @@ function Days({
                         <p className="mt-3 font-semibold wrap-anywhere">
                           {t.title}
                         </p>
+                        {t.estimatedMinutes && (
+                          <p className="text-sm text-muted">
+                            {t.estimatedMinutes} min estimated
+                          </p>
+                        )}
                         {t.kind === "flight" && t.endTime && (
                           <FlightTimes track={t} />
                         )}

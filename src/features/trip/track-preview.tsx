@@ -259,13 +259,15 @@ export function TrackPreview({
                   (t.activityType && t.activityType !== "Other"
                     ? t.activityType
                     : t.kind)}{" "}
-                · {t.status}
+                {t.planningState !== "wishlist" && "· " + t.status}
               </p>
               <Dialog.Title className="text-xl font-semibold wrap-anywhere">
                 {t.title}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted">
-                {t.kind === "hotel" ? (
+                {t.planningState === "wishlist" ? (
+                  "Wishlist"
+                ) : t.kind === "hotel" ? (
                   <>
                     <span className="block">
                       Check-in · {t.date} {t.time || "Anytime"}
@@ -289,6 +291,8 @@ export function TrackPreview({
                       : ""}
                   </>
                 )}
+                {t.estimatedMinutes &&
+                  " · " + t.estimatedMinutes + " min estimated"}{" "}
               </Dialog.Description>
             </div>
             <Dialog.Close

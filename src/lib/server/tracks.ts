@@ -16,7 +16,7 @@ import { result } from "./auth";
 
 export const trackJSON = `json_build_object(
 'startEpoch',extract(epoch from x.starts_at),'endEpoch',extract(epoch from x.ends_at),'createdEpoch',extract(epoch from x.created_at),
-'id',x.id,'version',x.version,'title',x.title,'date',x.local_date,'kind',x.kind,'status',x.status,
+'id',x.id,'version',x.version,'title',x.title,'planningState',x.planning_state,'estimatedMinutes',coalesce(x.estimated_duration_minutes::text,''),'date',coalesce(x.local_date::text,''),'kind',x.kind,'status',x.status,
 'activityType',coalesce(x.activity_type,''),'placeId',coalesce(x.google_place_id,''),'location',coalesce(x.location,''),'time',coalesce(to_char(x.starts_at at time zone x.time_zone,'HH24:MI'),''),
 'timeZone',x.time_zone,'endDate',coalesce(x.end_date::text,''),'endTime',coalesce(to_char(x.ends_at at time zone coalesce(x.end_time_zone,x.time_zone),'HH24:MI'),''),
 'endTimeZone',coalesce(x.end_time_zone,''),'notes',coalesce(x.notes,''),'bring',coalesce(x.bring,''),
@@ -84,12 +84,15 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
           ),
         );
       }
+      const state = request.nextUrl.searchParams.get("planning_state");
+      if (state !== null && !["itinerary", "wishlist"].includes(state))
+        return invalid({ planningState: "Invalid planning state." });
       const day = request.nextUrl.searchParams.get("date");
       if (day !== null && !validDate(day))
         return invalid({ date: "Invalid day." });
       const { rows } = await client.query(
-        `select ${trackJSON} as item from travel.trip_tracks x where trip_id=$1 and ($2::date is null or local_date=$2 or end_date=$2) order by local_date,starts_at nulls last,created_at,id`,
-        [tripId, day],
+        `select ${trackJSON} as item from travel.trip_tracks x where trip_id=$1 and ($3::text is null or planning_state=$3) and ($2::date is null or local_date=$2 or end_date=$2) order by local_date,starts_at nulls last,created_at,id`,
+        [tripId, day, state],
       );
       return result({ tracks: rows.map((r) => r.item) });
     }
@@ -137,6 +140,12 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     const f = { ...blankTrack };
     for (const k of Object.keys(f) as (keyof Fields)[])
       f[k] = typeof data[k] === "string" ? data[k].trim() : "";
+    if (data.planningState === undefined)
+      f.planningState = existing?.item.planningState ?? "itinerary";
+    if (data.estimatedMinutes === undefined)
+      f.estimatedMinutes = existing?.item.estimatedMinutes ?? "";
+    else if (typeof data.estimatedMinutes !== "string")
+      return invalid({ estimatedMinutes: "Invalid duration." });
     if (f.kind !== "activity") f.activityType = "";
     if (!f.location) f.placeId = "";
     const flight = f.kind === "flight";
@@ -167,9 +176,9 @@ select (a at time zone $5) at time zone $5 <> a as gap,
 (b at time zone $6) at time zone $6 <> b as endgap,
 (a at time zone $5)>=(b at time zone $6) as reversed from local`,
       [
-        f.date,
+        f.date || null,
         f.time || null,
-        f.endDate || f.date,
+        f.endDate || f.date || null,
         f.endTime || null,
         f.timeZone,
         f.endTimeZone || f.timeZone,
@@ -184,7 +193,10 @@ select (a at time zone $5) at time zone $5 <> a as gap,
       });
     // The parent row is locked. Extend it before the track date trigger runs.
     const days = [f.date, f.endDate || f.date].sort();
-    if (days[0] < access.first || days[1] > access.last) {
+    if (
+      f.planningState === "itinerary" &&
+      (days[0] < access.first || days[1] > access.last)
+    ) {
       await client.query(
         `update travel.trips set start_date=least(start_date,$2::date),
          end_date=greatest(end_date,$3::date) where id=$1`,
@@ -192,15 +204,15 @@ select (a at time zone $5) at time zone $5 <> a as gap,
       );
     }
     const columns =
-      "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at,activity_type,google_place_id";
-    const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8),$19,$20`;
+      "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at,activity_type,google_place_id,planning_state,estimated_duration_minutes";
+    const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8),$19,$20,$21,$22::integer`;
     const params = [
       tripId,
       id,
       f.kind,
       f.title,
       f.status,
-      f.date,
+      f.date || null,
       f.endDate || null,
       f.timeZone,
       f.endTimeZone || null,
@@ -215,12 +227,14 @@ select (a at time zone $5) at time zone $5 <> a as gap,
       f.endTime || null,
       f.activityType || null,
       f.placeId || null,
+      f.planningState,
+      f.estimatedMinutes || null,
     ];
     const {
       rows: [saved],
     } = await client.query(
       trackId
-        ? `update travel.trip_tracks as x set (${columns})=(${values}) where trip_id=$1 and id=$2 and version=$21 returning ${trackJSON} as item`
+        ? `update travel.trip_tracks as x set (${columns})=(${values}) where trip_id=$1 and id=$2 and version=$23 returning ${trackJSON} as item`
         : `insert into travel.trip_tracks as x (trip_id,id,${columns}) values ($1,$2,${values}) returning ${trackJSON} as item`,
       trackId ? [...params, data.version] : params,
     );

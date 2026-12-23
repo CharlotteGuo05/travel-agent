@@ -35,6 +35,7 @@ type Status = {
   points: Located[];
   layer?: Layer;
   error?: boolean;
+  slow?: boolean;
 };
 const control =
   "glass-pill inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium";
@@ -97,7 +98,11 @@ export function TripMap({
     let overlay: Layer | undefined;
     const w = window as Window & { gm_authFailure?: () => void };
     const previous = w.gm_authFailure;
+    const timer = window.setTimeout(() => {
+      if (active) setStatus({ key, points: [], slow: true });
+    }, 10000);
     function fail() {
+      clearTimeout(timer);
       if (!active) return;
       active = false;
       overlay?.dispose();
@@ -127,10 +132,12 @@ export function TripMap({
             return { key, items, origin: start, destination: target };
           });
       });
+      clearTimeout(timer);
       setStatus({ key, points, layer: overlay });
     }
     void show().catch(fail);
     return () => {
+      clearTimeout(timer);
       active = false;
       overlay?.dispose();
       if (w.gm_authFailure === fail) w.gm_authFailure = previous;
@@ -183,9 +190,11 @@ export function TripMap({
       ) : incomplete ? (
         <div className="flex items-center justify-between gap-2 px-2 py-1 text-sm text-muted">
           <span>
-            {current.error
-              ? "Map unavailable."
-              : "Some stops could not be located."}
+            {current.slow
+              ? "Map is still loading…"
+              : current.error
+                ? "Map unavailable."
+                : "Some stops could not be located."}
           </span>
           <button
             type="button"

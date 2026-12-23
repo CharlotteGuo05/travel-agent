@@ -81,9 +81,13 @@ The gallery reads ordinary photos from existing Trip Track attachments, sorted b
 
 For private Supabase Storage photos, set SUPABASE_URL (HTTPS project origin), SUPABASE_SERVICE_ROLE_KEY and TRIP_PHOTO_BUCKET on the server only. Store bucket-relative paths in object_path. Do not expose the service key to the browser. New photos use the encrypted booking store and do not require a Storage bucket. The gallery accepts JPEG, PNG and WebP up to 10 MB and 25 MP.
 
+## Wishlist
+
+Apply the wishlist migration before deploying. Existing Trip Tracks stay on the itinerary. Use **Add to Wishlist** above the map in the right half of the desktop layout or expand Wishlist above the mobile navigation. Save a name without a date, even for a hotel or flight. Wishlist skips the booking status question. New ideas default to Pending. Manage status in the itinerary. Groups appear in Flight, Hotel, Restaurant, Activity order, newest first. Choose an optional duration at the final step or tap the selected pill again to clear it. Saved ideas do not extend Trip dates or create map stops.
+
 ## Trip Track editor
 
-Open a saved Trip and choose a day. Owners and editors can use **Add to Trip** above the day pills. Start with a name and date for an untimed activity. Flights require both local times and time zones. Hotels require a later check-out date. Use the card’s ellipsis to edit or delete the plan. Deleting a Trip Track does not cancel a reservation.
+Open a saved Trip and choose a day. Owners and editors can use **Add to Itinerary** above the day pills. Start with a name and date for an untimed activity. Flights require both local times and time zones. Hotels require a later check-out date. Use the card’s ellipsis to edit or delete the plan. Deleting a Trip Track does not cancel a reservation.
 
 The editor retains input on failure. A repeated creation request uses the same ID. A stale edit shows the latest version and preserves your draft. The itinerary options are Flight, Hotel, Restaurant and Activity. Booked offers private details immediately after scheduling. Pending can add these from Review. The Track menu opens the saved link and attachment.
 

@@ -151,7 +151,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   const dialog = page.getByRole("dialog");
   const field = (name: string) => dialog.getByLabel(name, { exact: true });
   const save = () =>
-    dialog.getByRole("button", { name: "Add to Trip" }).click();
+    dialog.getByRole("button", { name: "Add to Itinerary" }).click();
   const days = (label: string) =>
     dialog.getByRole("group", { name: label, exact: true });
   async function chooseTime(name: string, hour: string) {
@@ -191,7 +191,7 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
     });
   });
   for (const kind of ["Activity", "Restaurant", "Hotel", "Flight"]) {
-    await page.getByRole("button", { name: "Add to Trip" }).click();
+    await page.getByRole("button", { name: "Add to Itinerary" }).click();
     const click = (name: string) =>
       dialog.getByRole("button", { name, exact: true }).click();
     await click(kind);
@@ -887,4 +887,108 @@ test("one-click Editor invites, comment permissions, access changes and conflict
   } finally {
     await guest.close();
   }
+});
+
+test("Wishlist saves undated ideas, groups by type and keeps the selected day", async ({
+  page,
+  baseURL,
+}, info) => {
+  const headers = { Origin: baseURL! };
+  const [owner] = await fixtureAccounts(1);
+  const client = page.request;
+  expect(
+    (
+      await client.post("/api/sessions", {
+        headers,
+        data: { userId: owner.userId },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  const { id } = await (
+    await client.post("/api/trips", {
+      headers,
+      multipart: {
+        destinations: JSON.stringify([
+          { cityId: 5419384, countryCode: "US", timeZone: "America/Denver" },
+        ]),
+        startDate: "2027-04-01",
+        endDate: "2027-04-05",
+      },
+    })
+  ).json();
+  const endpoint = "/api/trips/" + id + "/tracks";
+  await page.goto("/trips/" + id + "?date=2027-04-02");
+  const list = page.getByRole("complementary", { name: "Wishlist" });
+  const open = async () => {
+    if (info.project.name === "mobile")
+      await list.getByRole("button", { name: /Wishlist ·/ }).click();
+  };
+  await open();
+  const dialog = page.getByRole("dialog");
+  for (const [kind, title, label] of [
+    ["Activity", "Art museum", "Name"],
+    ["Restaurant", "Garden café", "Restaurant name"],
+    ["Hotel", "Park hotel", "Hotel name"],
+    ["Flight", "Flight to Denver", "Name"],
+  ]) {
+    await list.getByRole("button", { name: "Add to Wishlist" }).click();
+    const click = (name: string) =>
+      dialog.getByRole("button", { name, exact: true }).click();
+    await click(kind);
+    await dialog.getByLabel(label, { exact: true }).fill(title);
+    await click("Continue");
+    await expect(
+      dialog.getByRole("button", { name: /^(Pending|Booked)$/i }),
+    ).toHaveCount(0);
+    await click("30 min");
+    await click("30 min");
+    await expect(
+      dialog.getByRole("button", { name: "30 min" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    if (kind === "Activity") await click("1 hr");
+    await click("Add to Wishlist");
+    await expect(list.getByText(title, { exact: true })).toBeVisible();
+  }
+  await page.reload();
+  await open();
+  await expect(list.getByRole("heading", { level: 3 })).toHaveText([
+    "flight",
+    "hotel",
+    "restaurant",
+    "activity",
+  ]);
+  await expect(list).toContainText("60 min");
+  await expect(list).not.toContainText(/pending|booked/i);
+  if (info.project.name === "desktop") {
+    const rail = await list.boundingBox();
+    const map = await page
+      .getByRole("region", { name: "Trip map" })
+      .boundingBox();
+    const day = await page.locator(".trip-tools").boundingBox();
+    expect(rail!.width).toBeCloseTo(day!.width, 0);
+    expect(map!.x).toBeCloseTo(rail!.x, 0);
+    expect(map!.width).toBeCloseTo(rail!.width, 0);
+    expect(map!.height).toBeCloseTo(rail!.height, 0);
+    expect(map!.y).toBeGreaterThan(rail!.y + rail!.height);
+  }
+  await expect(page.getByText("No plans yet")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /April 2, 2027/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(
+    (await (await client.get(endpoint + "?date=2027-04-02")).json()).tracks,
+  ).toHaveLength(0);
+  expect(
+    (await (await client.get(endpoint + "?planning_state=wishlist")).json())
+      .tracks,
+  ).toHaveLength(4);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  if (process.env.WISHLIST_SCREENSHOTS)
+    await page.screenshot({
+      path: "/tmp/wishlist-" + info.project.name + ".png",
+    });
 });
