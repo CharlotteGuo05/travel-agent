@@ -3,6 +3,7 @@ import {
   blankTrack,
   checkoutDay,
   wishlistGroups,
+  restHotels,
   validateTrack,
   type Fields,
 } from "../../src/features/trip/track";
@@ -88,4 +89,33 @@ test("wishlist groups by type, then creation time, without changing input", () =
       (g) => g.items.map((t) => t.id),
     ),
   ).toEqual([["3"], ["2", "1"], ["0"]]);
+});
+
+test("rest offers current hotels first, deduplicates stays and excludes rest stops", () => {
+  const h = {
+    ...blankTrack,
+    kind: "hotel",
+    id: "stay",
+    title: "Park Hotel",
+    placeId: "park",
+    version: 1,
+    date: "2027-04-01",
+    endDate: "2027-04-04",
+  };
+  const list = restHotels(
+    [
+      {
+        ...h,
+        id: "wish",
+        date: "",
+        planningState: "wishlist",
+        placeId: "other",
+      },
+      { ...h, id: "old", date: "2027-01-01", endDate: "2027-01-03" },
+      { ...h, hotelMode: "rest", id: "rest", placeId: "third" },
+      h,
+    ],
+    "2027-04-02",
+  );
+  expect(list.map((t) => t.id)).toEqual(["stay", "wish"]);
 });

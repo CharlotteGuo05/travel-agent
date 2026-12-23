@@ -45,6 +45,7 @@ type Props = {
   zone: string;
   insert?: import("./placement").Target;
   signature?: string;
+  hotels: Track[];
   restAt?: Track;
   wishlist?: boolean;
   track?: Track;
@@ -153,6 +154,7 @@ function Editor({
   ending,
   wishlist = false,
   restAt,
+  hotels,
   insert,
   signature,
   track,
@@ -551,7 +553,7 @@ function Editor({
           placeId,
           timeZone: useZone ? zone : prev.timeZone,
           title:
-            !flight && (!prev.title || prev.title === prev.location)
+            !flight && (quick || !prev.title || prev.title === prev.location)
               ? location
               : prev.title,
         }));
@@ -819,10 +821,53 @@ function Editor({
                   ))}
                 </div>
               )}
-              {rest && (
-                <p className="text-sm text-muted">
-                  One stop with an optional duration. No check-in or check-out.
-                </p>
+              {rest && !base && !restAt && hotels.length > 0 && (
+                <div
+                  role="group"
+                  aria-label="Hotels in this trip"
+                  className="grid min-w-0 gap-2"
+                >
+                  <p className="text-sm font-semibold">Hotels in this trip</p>
+                  <div className="grid max-h-[30dvh] gap-2 overflow-y-auto p-1">
+                    {hotels.map((h) => (
+                      <button
+                        type="button"
+                        key={h.id}
+                        className="glass-widget flex min-h-14 items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-baby-blue"
+                        onClick={() => {
+                          lookup.current++;
+                          warn(false);
+                          setDraft((prev) => ({
+                            ...prev,
+                            title: h.title,
+                            location: h.location,
+                            placeId: h.placeId,
+                            timeZone: h.timeZone,
+                          }));
+                          go("review");
+                        }}
+                      >
+                        <BedDouble size={22} className="shrink-0 text-accent" />
+                        <span className="grid min-w-0 gap-0.5 wrap-anywhere">
+                          <strong>{h.title}</strong>
+                          {h.location && h.location !== h.title && (
+                            <span className="text-xs text-muted">
+                              {h.location}
+                            </span>
+                          )}
+                          <span className="text-xs text-muted">
+                            {h.planningState === "wishlist"
+                              ? "Wishlist"
+                              : h.date + (h.endDate ? " – " + h.endDate : "")}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted">
+                    Or search for another hotel
+                  </p>
+                </div>
               )}
               {locationField}
               {activity ? (

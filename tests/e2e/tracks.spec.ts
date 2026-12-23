@@ -617,6 +617,21 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await page.getByRole("button", { name: "Add to Itinerary" }).click();
   await dialog.getByRole("button", { name: "Hotel", exact: true }).click();
   await dialog.getByRole("button", { name: "Rest", exact: true }).click();
+  const options = dialog.getByRole("group", { name: "Hotels in this trip" });
+  await expect(options.getByRole("button")).toHaveCount(1);
+  if (process.env.TIMELINE_SCREENSHOTS)
+    await dialog.screenshot({
+      path:
+        "/tmp/rest-options-" + (await page.evaluate(() => innerWidth)) + ".png",
+    });
+  await options.getByRole("button", { name: /Example Hotel/ }).click();
+  await expect(
+    dialog.getByText("Example Hotel", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "30 min", exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await field("Location").fill("Lakeside Inn");
   await dialog.getByRole("button", { name: "Continue", exact: true }).click();
   await dialog.getByRole("button", { name: "30 min", exact: true }).click();

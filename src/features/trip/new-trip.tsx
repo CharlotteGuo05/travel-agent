@@ -13,7 +13,7 @@ import { CalendarDays, ArrowUp, X } from "lucide-react";
 import { WeatherRows } from "./weather-rows";
 import { timelineRows } from "./timeline";
 import { TrackPreview, FlightTimes } from "./track-preview";
-import { wishlistGroups } from "./track";
+import { restHotels, wishlistGroups } from "./track";
 import { TrackEditor } from "./track-editor";
 import { Gallery } from "./gallery";
 import { Comments } from "./comments";
@@ -75,6 +75,7 @@ function Days({
   setFilter: (v: string) => void;
 }) {
   const editor = {
+    hotels: restHotels(original, selected),
     tripId,
     zone,
     first: start,

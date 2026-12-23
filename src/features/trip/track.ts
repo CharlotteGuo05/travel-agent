@@ -176,3 +176,24 @@ export function wishlistGroups(tracks: Track[]) {
     }))
     .filter((group) => group.items.length);
 }
+
+export function restHotels(tracks: Track[], day: string) {
+  function priority(t: Track) {
+    if (t.planningState === "wishlist") return 2;
+    return t.date <= day && day <= (t.endDate || t.date) ? 0 : 1;
+  }
+  const unique = new Map<string, Track>();
+  for (const hotel of tracks
+    .filter((t) => t.kind === "hotel" && t.hotelMode !== "rest")
+    .sort((a, b) => priority(a) - priority(b))) {
+    const key =
+      hotel.placeId ||
+      JSON.stringify([
+        hotel.title.trim().toLowerCase(),
+        hotel.location.trim().toLowerCase(),
+        hotel.timeZone,
+      ]);
+    if (!unique.has(key)) unique.set(key, hotel);
+  }
+  return [...unique.values()];
+}
