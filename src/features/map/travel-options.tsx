@@ -13,6 +13,7 @@ import {
   endpoint,
   legKey,
   modes,
+  fastest,
   type Mode,
   type Estimates,
   type Leg,
@@ -173,10 +174,7 @@ function Comparison({
       controller.abort();
     };
   }, [tripId, body, attempt, report]);
-  const mode =
-    choice && typeof data?.[choice] === "number"
-      ? choice
-      : modes.find((m) => typeof data?.[m] === "number");
+  const mode = fastest(data, choice);
   const seconds = mode && data?.[mode];
   const key = legKey(leg);
   useEffect(() => {

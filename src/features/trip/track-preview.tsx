@@ -258,8 +258,12 @@ export function TrackPreview({
                 {event ||
                   (t.activityType && t.activityType !== "Other"
                     ? t.activityType
-                    : t.kind)}{" "}
-                {t.planningState !== "wishlist" && "· " + t.status}
+                    : t.hotelMode === "rest"
+                      ? "Hotel rest"
+                      : t.kind)}{" "}
+                {t.hotelMode !== "rest" &&
+                  t.planningState !== "wishlist" &&
+                  "· " + t.status}
               </p>
               <Dialog.Title className="text-xl font-semibold wrap-anywhere">
                 {t.title}

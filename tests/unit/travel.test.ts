@@ -3,6 +3,7 @@ import { blankTrack } from "../../src/features/trip/track";
 import { dayPlan } from "../../src/features/map/stops";
 import {
   routeBefore,
+  fastest,
   margin,
   travelDuration,
 } from "../../src/features/map/travel";
@@ -175,4 +176,14 @@ test("both legs and the flexible stay count between fixed anchors", () => {
   expect(scheduleNote(events, stops, 2, {})).toContain("Not enough");
   x.estimatedMinutes = "";
   expect(scheduleNote(events, stops, 2, times)).toContain("Not enough");
+});
+
+test("the fastest available mode wins until a traveler picks one", () => {
+  const routes = { Walk: 1800, Transit: 900, Drive: 600 };
+  expect(fastest(routes)).toBe("Drive");
+  expect(fastest(routes, "Walk")).toBe("Walk");
+  expect(fastest({ ...routes, Drive: "error" }, "Drive")).toBe("Transit");
+  expect(
+    fastest({ Walk: null, Transit: "error", Drive: null }),
+  ).toBeUndefined();
 });

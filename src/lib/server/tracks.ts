@@ -21,7 +21,7 @@ import { database } from "./database";
 import { result } from "./auth";
 
 export const trackJSON = `json_build_object(
-'rank',x.sort_key,'band',x.time_band,'savedDay',x.saved_schedule->>'day','startEpoch',extract(epoch from x.starts_at),'endEpoch',extract(epoch from x.ends_at),'createdEpoch',extract(epoch from x.created_at),
+'hotelMode',case when x.hotel_rest then 'rest' else '' end,'rank',x.sort_key,'band',x.time_band,'savedDay',x.saved_schedule->>'day','startEpoch',extract(epoch from x.starts_at),'endEpoch',extract(epoch from x.ends_at),'createdEpoch',extract(epoch from x.created_at),
 'id',x.id,'version',x.version,'title',x.title,'planningState',x.planning_state,'estimatedMinutes',coalesce(x.estimated_duration_minutes::text,''),'date',coalesce(x.local_date::text,''),'kind',x.kind,'status',x.status,
 'activityType',coalesce(x.activity_type,''),'placeId',coalesce(x.google_place_id,''),'location',coalesce(x.location,''),'time',coalesce(to_char(x.starts_at at time zone x.time_zone,'HH24:MI'),''),
 'timeZone',x.time_zone,'endDate',coalesce(x.end_date::text,''),'endTime',coalesce(to_char(x.ends_at at time zone coalesce(x.end_time_zone,x.time_zone),'HH24:MI'),''),
@@ -175,9 +175,7 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
           !validDate(target.day) ||
           target.day < access.first ||
           target.day > access.last ||
-          (target.band &&
-            target.band !== "Anytime" &&
-            !bands.includes(target.band))
+          (target.band && !bands.includes(target.band))
         )
           return result({ error: "Choose a day in this trip." }, 422);
         if (t.time || t.endDate)
@@ -224,6 +222,8 @@ where t.id=$2 and (t.owner_id=s.user_id or m.user_id is not null) for no key upd
     const f = { ...blankTrack };
     for (const k of Object.keys(f) as (keyof Fields)[])
       f[k] = typeof data[k] === "string" ? data[k].trim() : "";
+    if (data.hotelMode === undefined)
+      f.hotelMode = existing?.item.hotelMode ?? "";
     if (data.planningState === undefined)
       f.planningState = existing?.item.planningState ?? "itinerary";
     if (data.estimatedMinutes === undefined)
@@ -322,8 +322,8 @@ select (a at time zone $5) at time zone $5 <> a as gap,
       band = pos.band;
     }
     const columns =
-      "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at,activity_type,google_place_id,planning_state,estimated_duration_minutes,sort_key,time_band";
-    const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8),$19,$20,$21,$22::integer,$23,$24`;
+      "kind,title,status,local_date,end_date,time_zone,end_time_zone,location,notes,bring,airline,flight_number,departure_airport,arrival_airport,starts_at,ends_at,activity_type,google_place_id,planning_state,estimated_duration_minutes,sort_key,time_band,hotel_rest";
+    const values = `$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16,($6::date+$17::time) at time zone $8,(coalesce($7::date,$6::date)+$18::time) at time zone coalesce($9,$8),$19,$20,$21,$22::integer,$23,$24,$25`;
     const params = [
       tripId,
       id,
@@ -349,12 +349,13 @@ select (a at time zone $5) at time zone $5 <> a as gap,
       f.estimatedMinutes || null,
       order,
       band,
+      f.hotelMode === "rest",
     ];
     const {
       rows: [saved],
     } = await client.query(
       trackId
-        ? `update travel.trip_tracks as x set (${columns})=(${values}) where trip_id=$1 and id=$2 and version=$25 returning ${trackJSON} as item`
+        ? `update travel.trip_tracks as x set (${columns})=(${values}) where trip_id=$1 and id=$2 and version=$26 returning ${trackJSON} as item`
         : `insert into travel.trip_tracks as x (trip_id,id,${columns}) values ($1,$2,${values}) returning ${trackJSON} as item`,
       trackId ? [...params, data.version] : params,
     );

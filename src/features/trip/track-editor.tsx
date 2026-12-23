@@ -45,6 +45,7 @@ type Props = {
   zone: string;
   insert?: import("./placement").Target;
   signature?: string;
+  restAt?: Track;
   wishlist?: boolean;
   track?: Track;
   event?: string;
@@ -68,7 +69,15 @@ export function TrackEditor(props: Props) {
       }}
     >
       <Dialog.Trigger asChild>
-        {props.insert ? (
+        {props.restAt ? (
+          <button
+            type="button"
+            className="glass-pill relative mt-3 inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-accent"
+          >
+            <Plus size={16} />
+            Add rest
+          </button>
+        ) : props.insert ? (
           <button
             type="button"
             className="grid size-9 place-items-center rounded-full text-muted hover:bg-baby-blue"
@@ -143,6 +152,7 @@ function Editor({
   zone,
   ending,
   wishlist = false,
+  restAt,
   insert,
   signature,
   track,
@@ -162,6 +172,16 @@ function Editor({
     timeZone: zone,
     endTimeZone: zone,
     ...track,
+    ...(restAt
+      ? {
+          kind: "hotel",
+          hotelMode: "rest",
+          title: restAt.title,
+          placeId: restAt.placeId,
+          location: restAt.location,
+          timeZone: restAt.timeZone,
+        }
+      : {}),
   }));
   const [base, setBase] = useState(track);
   const [latest, setLatest] = useState<Track>();
@@ -172,6 +192,7 @@ function Editor({
   const activity = draft.kind === "activity";
   const flight = draft.kind === "flight",
     hotel = draft.kind === "hotel";
+  const rest = draft.hotelMode === "rest";
   const restaurant = draft.kind === "restaurant";
   const simple = restaurant || hotel;
   const [resolving, resolve] = useState(false);
@@ -179,7 +200,9 @@ function Editor({
   const lookup = useRef(0);
   const input =
     "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-line bg-transparent px-3 py-2 text-base font-normal";
-  const [steps, setSteps] = useState<Step[]>(track ? ["review"] : ["options"]);
+  const [steps, setSteps] = useState<Step[]>(
+    track || restAt ? ["review"] : ["options"],
+  );
   const step = steps[steps.length - 1];
   const quick = !wishlist && simple && !base && !steps.includes("review");
   const finish = quick && step === "time";
@@ -325,6 +348,7 @@ function Editor({
     if (
       key === "date" &&
       hotel &&
+      !rest &&
       (!next.endDate ||
         next.endDate <= value ||
         (!base && next.endDate === checkoutDay(draft.date)))
@@ -520,7 +544,7 @@ function Editor({
               resolve(false);
             });
         }
-        if (placeId && quick) go("status");
+        if (placeId && quick) go(rest ? "review" : "status");
         setDraft((prev) => ({
           ...prev,
           location,
@@ -564,7 +588,7 @@ function Editor({
         return;
       }
       if (!issuesFor(["title", "location", "notes", "bring"]))
-        go(quick ? "status" : "review");
+        go(quick && !rest ? "status" : "review");
       return;
     }
     if (step === "date" && !issuesFor(["date", "location"])) go("number");
@@ -638,27 +662,29 @@ function Editor({
           tabIndex={-1}
           className="text-center text-lg font-semibold outline-none"
         >
-          {step === "time" && simple
-            ? hotel
-              ? "Hotel stay"
-              : "Reservation"
-            : step === "details"
+          {rest && step === "review"
+            ? "Hotel rest"
+            : step === "time" && simple
               ? hotel
-                ? "Hotel"
-                : flight
-                  ? "Flight"
-                  : draft.kind === "restaurant"
-                    ? "Restaurant"
-                    : activity
-                      ? base
-                        ? "Edit activity"
-                        : "Add an activity"
-                      : "Reservation"
-              : step === "review" && base
-                ? "Edit Trip Track"
-                : step === "options" && wishlist
-                  ? "Add to Wishlist"
-                  : labels[step]}
+                ? "Hotel stay"
+                : "Reservation"
+              : step === "details"
+                ? hotel
+                  ? "Hotel"
+                  : flight
+                    ? "Flight"
+                    : draft.kind === "restaurant"
+                      ? "Restaurant"
+                      : activity
+                        ? base
+                          ? "Edit activity"
+                          : "Add an activity"
+                        : "Reservation"
+                : step === "review" && base
+                  ? "Edit Trip Track"
+                  : step === "options" && wishlist
+                    ? "Add to Wishlist"
+                    : labels[step]}
         </Dialog.Title>
         {steps.length > 1 && (
           <Dialog.Close
@@ -701,7 +727,7 @@ function Editor({
                   key={kind}
                   onClick={() => start(kind)}
                 >
-                  <Icon size={17} />
+                  <Icon size={22} />
                   {label}
                 </button>
               ))}
@@ -760,6 +786,44 @@ function Editor({
           {step === "details" && (
             <>
               {activity && <h3 className="font-semibold">Activity details</h3>}
+              {hotel && !base && !restAt && (
+                <div
+                  role="group"
+                  aria-label="Hotel option"
+                  className="flex gap-2"
+                >
+                  {["Stay", "Rest"].map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className={
+                        pill +
+                        " aria-pressed:bg-baby-blue aria-pressed:ring-1 aria-pressed:ring-accent"
+                      }
+                      aria-pressed={(label === "Rest") === rest}
+                      onClick={() => {
+                        const isRest = label === "Rest";
+                        if (rest === isRest) return;
+                        setDraft((prev) => ({
+                          ...prev,
+                          hotelMode: isRest ? "rest" : "",
+                          time: isRest || wishlist ? "" : "15:00",
+                          endTime: isRest || wishlist ? "" : "11:00",
+                          endDate:
+                            isRest || wishlist ? "" : checkoutDay(prev.date),
+                        }));
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {rest && (
+                <p className="text-sm text-muted">
+                  One stop with an optional duration. No check-in or check-out.
+                </p>
+              )}
               {locationField}
               {activity ? (
                 <>
@@ -938,6 +1002,7 @@ function Editor({
           {step === "review" && (
             <>
               {summary}
+              {rest && !wishlist && field("date", "Rest date", "date")}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -946,7 +1011,7 @@ function Editor({
                 >
                   Edit details
                 </button>
-                {!wishlist && (
+                {!wishlist && !rest && (
                   <button
                     type="button"
                     className={pill}
@@ -955,7 +1020,7 @@ function Editor({
                     Edit times
                   </button>
                 )}
-                {!wishlist && (
+                {!wishlist && !rest && (
                   <button
                     type="button"
                     className={pill + " capitalize"}

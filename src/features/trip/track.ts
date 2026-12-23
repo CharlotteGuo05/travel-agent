@@ -16,6 +16,7 @@ export const activityTypes = [
 ];
 export const blankTrack = {
   kind: "activity",
+  hotelMode: "",
   title: "",
   status: "pending",
   planningState: "itinerary",
@@ -92,6 +93,19 @@ export function validateTrack(values: Fields) {
     errors.estimatedMinutes = "Enter a positive duration in minutes.";
   if (!validZone(values.timeZone))
     errors.timeZone = "Choose a valid time zone.";
+  if (values.hotelMode && (!hotel || values.hotelMode !== "rest"))
+    errors.hotelMode = "Invalid hotel option.";
+  if (hotel && values.hotelMode === "rest") {
+    if (values.time || values.endTime || values.endDate)
+      errors.time = "Use estimated duration for a rest.";
+    if (
+      values.planningState === "itinerary"
+        ? !validDate(values.date)
+        : !!values.date
+    )
+      errors.date = "Check the rest date.";
+    return errors;
+  }
   if (values.planningState === "wishlist") {
     if (values.date || values.endDate || values.time || values.endTime)
       errors.date = "Wishlist items are unscheduled.";

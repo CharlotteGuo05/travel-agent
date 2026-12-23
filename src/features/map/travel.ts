@@ -4,6 +4,19 @@ import type { Located, Stop } from "./stops";
 export const modes = ["Walk", "Transit", "Drive"] as const;
 export type Mode = (typeof modes)[number];
 export type Estimates = Record<Mode, number | null | "error">;
+export function fastest(data?: Estimates, choice?: Mode) {
+  if (choice && typeof data?.[choice] === "number") return choice;
+  let best: Mode | undefined,
+    seconds = Infinity;
+  for (const m of modes) {
+    const value = data?.[m];
+    if (typeof value === "number" && value > 0 && value < seconds) {
+      best = m;
+      seconds = value;
+    }
+  }
+  return best;
+}
 export type Leg = { from: Stop; to: Stop; gap?: number };
 
 export function routeBefore(

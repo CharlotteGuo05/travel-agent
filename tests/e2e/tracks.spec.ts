@@ -600,6 +600,48 @@ test("add all types, retry safely, edit and remove a Trip Track", async ({
   await page.reload();
   for (const date of [/March 31, 2027/, /April 8, 2027/])
     await expect(page.getByRole("button", { name: date })).toHaveCount(1);
+  await selectDay("April 2, 2027");
+  await entry("Check-in · Example Hotel")
+    .getByRole("button", { name: "Add rest" })
+    .click();
+  await expect(dialog.getByLabel("Check-in time")).toHaveCount(0);
+  await expect(dialog.getByLabel("Check-out time")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "1 hr", exact: true }).click();
+  await save();
+  await expect(entry("Hotel rest · Example Hotel")).toContainText(
+    "60 min estimated",
+  );
+  await expect(entry("Check-in · Example Hotel").locator("time")).toHaveText(
+    "15:00",
+  );
+  await page.getByRole("button", { name: "Add to Itinerary" }).click();
+  await dialog.getByRole("button", { name: "Hotel", exact: true }).click();
+  await dialog.getByRole("button", { name: "Rest", exact: true }).click();
+  await field("Location").fill("Lakeside Inn");
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "30 min", exact: true }).click();
+  if (process.env.TIMELINE_SCREENSHOTS)
+    await dialog.screenshot({
+      path: "/tmp/rest-" + (await page.evaluate(() => innerWidth)) + ".png",
+    });
+  await save();
+  await expect(entry("Hotel rest · Lakeside Inn")).toBeVisible();
+  await page.reload();
+  await expect(entry("Hotel rest · Lakeside Inn")).toContainText(
+    "30 min estimated",
+  );
+  const rests = (await (await client.get(endpoint)).json()).tracks.filter(
+    (t: { hotelMode: string }) => t.hotelMode === "rest",
+  );
+  expect(rests).toHaveLength(2);
+  for (const t of rests)
+    expect(t).toMatchObject({
+      kind: "hotel",
+      time: "",
+      endTime: "",
+      endDate: "",
+      date: "2027-04-02",
+    });
 });
 
 test("one-click Editor invites, comment permissions, access changes and conflict protection", async ({

@@ -1,6 +1,6 @@
 import { GlassSurface } from "../../components/ui/glass-surface";
 import { usePlanner } from "./use-planner";
-import { daySignature, eventKey, marker } from "./placement";
+import { daySignature, eventKey, periods } from "./placement";
 import { routeBefore, scheduleNote } from "../map/travel";
 import { Fragment, useCallback } from "react";
 import { TravelOptions } from "../map/travel-options";
@@ -107,6 +107,7 @@ function Days({
     filter,
   );
   const items = timelineRows(events);
+  const period = periods(items);
   const planned = planner.pending
     ? dayPlan(original, selected, filter).stops
     : stops;
@@ -236,7 +237,7 @@ function Days({
                 return (
                   <section className="grid min-w-0 gap-2" key={kind}>
                     <h3 className="flex items-center gap-2 text-sm font-semibold capitalize">
-                      <Icon size={16} className="text-accent" />
+                      <Icon size={22} className="text-accent" />
                       {kind}
                     </h3>
                     {items.map((t) => (
@@ -247,7 +248,8 @@ function Days({
                         <TrackPreview track={t} tripId={tripId} />
                         <div className="flex items-center justify-between gap-2">
                           {editable && planner.handle(t)}
-                          <strong className="flex-1 text-sm wrap-anywhere">
+                          <strong className="flex-1 text-lg leading-tight wrap-anywhere">
+                            {t.hotelMode === "rest" ? "Rest · " : ""}
                             {t.title}
                           </strong>
                           {editable && (
@@ -273,7 +275,7 @@ function Days({
         className="trip-timeline min-w-0"
         data-drop={JSON.stringify({ day: selected })}
       >
-        <h3 className="mb-2 text-lg font-semibold">
+        <h3 className="mb-2 text-2xl font-semibold">
           {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
         </h3>
         {!items.length ? (
@@ -297,7 +299,7 @@ function Days({
                       aria-label={"Arrival · " + t.title}
                       className="glass-widget relative flex min-h-11 items-center gap-2 rounded-card p-3"
                     >
-                      <div className="w-14 shrink-0 text-sm font-semibold tabular-nums">
+                      <div className="w-16 shrink-0 text-lg font-semibold tabular-nums">
                         <time dateTime={selected + "T" + time}>{time}</time>
                         <span className="block text-xs font-normal text-muted">
                           {t.arrival}
@@ -306,7 +308,7 @@ function Days({
                       <span className="relative flex min-w-0 items-center gap-2 border-l border-line pl-4 text-sm text-muted">
                         <span className="absolute -left-1 size-2 rounded-full bg-baby-blue" />
                         <PlaneLanding
-                          size={17}
+                          size={23}
                           className="shrink-0 text-accent"
                         />
                         Arrival · {t.flightNumber || t.title}
@@ -319,7 +321,7 @@ function Days({
                 );
                 const leg = routeBefore(events, stops, index);
                 const row = items[rowIndex];
-                const band = marker(row);
+                const band = period[rowIndex];
                 const insert = { day: selected, before: eventKey(row), band };
                 const note =
                   filter === "all"
@@ -327,10 +329,12 @@ function Days({
                     : "";
                 const id = ending ? t.id + "-end" : t.id;
                 const label =
-                  event ||
-                  (t.activityType && t.activityType !== "Other"
-                    ? t.activityType
-                    : t.kind);
+                  t.hotelMode === "rest"
+                    ? "Hotel rest"
+                    : event ||
+                      (t.activityType && t.activityType !== "Other"
+                        ? t.activityType
+                        : t.kind);
                 const airport = t.kind === "flight" ? t.departure : "";
 
                 return (
@@ -339,8 +343,10 @@ function Days({
                       data-drop={JSON.stringify(insert)}
                       className="flex min-h-8 items-center gap-2 text-xs font-medium text-muted"
                     >
-                      {(!rowIndex || marker(items[rowIndex - 1]) !== band) && (
-                        <span>{band}</span>
+                      {(!rowIndex || period[rowIndex - 1] !== band) && (
+                        <span className="text-xl font-semibold tracking-tight text-ink">
+                          {band}
+                        </span>
                       )}
                       <span className="h-px flex-1 bg-line" />
                       {planner.dragging
@@ -384,7 +390,7 @@ function Days({
                       aria-label={label + " · " + t.title}
                       className="flex gap-2"
                     >
-                      <div className="flex w-14 shrink-0 flex-col justify-between gap-3 pt-4 pb-3 text-left text-sm font-semibold tabular-nums">
+                      <div className="flex w-16 shrink-0 flex-col justify-between gap-3 pt-4 pb-3 text-left text-lg font-semibold tabular-nums">
                         <div>
                           {airport && (
                             <span className="sr-only">Departure </span>
@@ -446,23 +452,22 @@ function Days({
                               {note}
                             </p>
                           )}
-                          <div className="flex items-center gap-2 text-label text-muted capitalize max-[360px]:gap-1">
+                          <div className="flex items-center gap-1.5 text-label text-muted capitalize max-[380px]:flex-wrap">
                             {editable && !ending && planner.handle(t)}
-                            <Icon
-                              size={17}
-                              className="shrink-0 text-accent max-[360px]:hidden"
-                            />
+                            <Icon size={24} className="shrink-0 text-accent" />
                             <span className="min-w-0 font-medium wrap-anywhere">
                               {airport ? "Flight" : label}
                             </span>
-                            <span
-                              className={
-                                "glass-pill ml-auto rounded-full px-2 py-1 " +
-                                (t.status === "booked" ? "booked" : "pending")
-                              }
-                            >
-                              {t.status}
-                            </span>
+                            {t.hotelMode !== "rest" && (
+                              <span
+                                className={
+                                  "glass-pill ml-auto rounded-full px-2 py-1 " +
+                                  (t.status === "booked" ? "booked" : "pending")
+                                }
+                              >
+                                {t.status}
+                              </span>
+                            )}
                             {editable && (
                               <TrackEditor
                                 {...editor}
@@ -472,7 +477,7 @@ function Days({
                               />
                             )}
                           </div>
-                          <p className="mt-3 font-semibold wrap-anywhere">
+                          <p className="mt-2 text-xl leading-tight font-semibold wrap-anywhere">
                             {t.title}
                           </p>
                           {t.estimatedMinutes && (
@@ -480,6 +485,10 @@ function Days({
                               {t.estimatedMinutes} min estimated
                             </p>
                           )}
+                          {editable &&
+                            t.kind === "hotel" &&
+                            t.hotelMode !== "rest" &&
+                            !ending && <TrackEditor {...editor} restAt={t} />}
                           {t.kind === "flight" && t.endTime && (
                             <FlightTimes track={t} />
                           )}

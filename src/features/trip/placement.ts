@@ -1,20 +1,15 @@
 import type { Track } from "./track";
 import { rank, timelineForDay, type TimelineEntry } from "./timeline";
 
-export const bands = [
-  "Early morning",
-  "Morning",
-  "Noon",
-  "Afternoon",
-  "Evening",
-  "Night",
-];
+export const bands = ["Morning", "Afternoon", "Evening"];
 export function marker(e: TimelineEntry) {
-  if (!e.time) return e.track.band || "Anytime";
+  if (!e.time) return e.track.band || "";
   const h = Number(e.time.slice(0, 2));
-  return bands[
-    h < 9 ? 0 : h < 12 ? 1 : h < 14 ? 2 : h < 18 ? 3 : h < 21 ? 4 : 5
-  ];
+  return bands[h < 12 ? 0 : h < 18 ? 1 : 2];
+}
+export function periods(rows: TimelineEntry[]) {
+  let previous = bands[0];
+  return rows.map((e) => (previous = marker(e) || previous));
 }
 export function eventKey(e: TimelineEntry) {
   return e.track.id + (e.ending ? "-end" : "");

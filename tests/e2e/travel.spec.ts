@@ -65,12 +65,12 @@ test("compare a Chicago connection, retry and switch modes without editing track
   await page.goto("/trips/demo?date=" + date);
   const leg = page.getByRole("group", { name: "Travel from Museum to Dinner" });
   await leg.scrollIntoViewIfNeeded();
-  await expect(leg.getByText("1 hr 15 min")).toBeVisible();
+  await expect(leg.getByText("20 min")).toBeVisible();
   const toggle = leg.getByRole("button", { name: /Travel options/ });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
   const walk = leg.getByRole("button", { name: /^Walk/ });
-  await expect(walk).toHaveAttribute("aria-pressed", "true");
+  await expect(walk).toHaveAttribute("aria-pressed", "false");
   await expect(walk.locator("svg")).toHaveCount(1);
   await expect(walk).toHaveText("1 hr 15 min");
   await expect(walk.locator("svg.lucide-person-walking")).toHaveCount(1);

@@ -4,7 +4,7 @@ import {
   bands,
   daySignature,
   eventKey,
-  marker,
+  periods,
   placement,
   type Target,
 } from "./placement";
@@ -199,6 +199,7 @@ export function usePlanner(
     );
   }
   const other = rows.filter((e) => e.track.id !== menu?.id);
+  const otherBands = periods(other);
   const fixed = menu?.time || menu?.endDate;
   const controls = (
     <>
@@ -284,8 +285,7 @@ export function usePlanner(
                 <div className="flex flex-wrap gap-2">
                   {bands.map((band, i) => {
                     const before = other.find(
-                      (e) =>
-                        bands.indexOf(marker(e)) > i || marker(e) === "Anytime",
+                      (_, index) => bands.indexOf(otherBands[index]) > i,
                     );
                     return (
                       <button
@@ -304,11 +304,15 @@ export function usePlanner(
                     );
                   })}
                 </div>
-                {other.map((e) => (
+                {other.map((e, index) => (
                   <button
                     key={eventKey(e)}
                     onClick={() =>
-                      move(menu, { day, before: eventKey(e), band: marker(e) })
+                      move(menu, {
+                        day,
+                        before: eventKey(e),
+                        band: otherBands[index],
+                      })
                     }
                   >
                     Before {e.track.title}
