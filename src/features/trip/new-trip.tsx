@@ -84,6 +84,34 @@ function Days({
     changed,
   };
   const [expanded, expand] = useState(false);
+  const handle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const desktop = matchMedia("(min-width: 960px)");
+    function dismiss(event: Event) {
+      if (
+        desktop.matches ||
+        document.querySelector('[role="dialog"], dialog[open]')
+      )
+        return;
+      if (
+        event.target instanceof Node &&
+        !handle.current?.parentElement?.contains(event.target)
+      )
+        expand(false);
+    }
+    function reset() {
+      expand(false);
+    }
+    desktop.addEventListener("change", reset);
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      desktop.removeEventListener("change", reset);
+      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [expanded]);
   const touchY = useRef(0);
   const planner = usePlanner(tripId, original, selected, changed, expand);
   const tracks = planner.tracks;
@@ -181,6 +209,19 @@ function Days({
                 aria-pressed={day === selected}
                 aria-label={fmt(day, { dateStyle: "full" })}
                 onClick={() => select(day)}
+                onKeyDown={(event) => {
+                  const tile = event.currentTarget;
+                  const next =
+                    event.key === "ArrowRight"
+                      ? tile.nextElementSibling
+                      : event.key === "ArrowLeft"
+                        ? tile.previousElementSibling
+                        : null;
+                  if (next instanceof HTMLButtonElement) {
+                    event.preventDefault();
+                    next.focus();
+                  }
+                }}
                 className="day-tile grid h-13 min-w-14 shrink-0 place-content-center text-base font-semibold"
               >
                 <span className="relative text-[10px] font-normal uppercase">
@@ -201,9 +242,20 @@ function Days({
             data-drop={JSON.stringify({ day: "" })}
             className="trip-wishlist glass-widget rounded-card"
             data-expanded={expanded}
+            onKeyDown={(e) => {
+              if (
+                expanded &&
+                e.key === "Escape" &&
+                e.currentTarget.contains(e.target as Node)
+              ) {
+                expand(false);
+                handle.current?.focus();
+              }
+            }}
           >
             <button
               type="button"
+              ref={handle}
               className="wish-handle flex w-full items-center justify-between gap-3 px-5 py-3 font-semibold"
               aria-expanded={expanded}
               aria-controls="wish-list"
@@ -220,14 +272,16 @@ function Days({
               <ArrowUp className={expanded ? "rotate-180" : ""} size={18} />
             </button>
             <div id="wish-list" className="wish-body grid gap-4 px-4 pb-4">
-              <h2 className="wish-heading pt-4 text-xl font-semibold">
-                Wishlist · {total}
-              </h2>
-              {editable && (
-                <div>
-                  <TrackEditor {...editor} wishlist />
-                </div>
-              )}
+              <div className="wish-toolbar">
+                <h2 className="wish-heading text-xl font-semibold">
+                  Wishlist · {total}
+                </h2>
+                {editable && (
+                  <div>
+                    <TrackEditor {...editor} wishlist />
+                  </div>
+                )}
+              </div>
               {!total && (
                 <p className="text-sm text-muted">
                   Save ideas here before choosing a day.
@@ -244,7 +298,7 @@ function Days({
                     {items.map((t) => (
                       <div
                         key={t.id}
-                        className="relative rounded-2xl bg-neutral-pill px-3 py-3"
+                        className="relative rounded-2xl bg-neutral-pill p-3"
                       >
                         <TrackPreview track={t} tripId={tripId} />
                         <div className="flex items-center justify-between gap-2">
@@ -432,7 +486,7 @@ function Days({
                           </>
                         )}
                         <span className="absolute top-5 -left-1 size-2 rounded-full bg-baby-blue" />
-                        <div className="glass-widget relative rounded-card p-4 max-[360px]:px-3">
+                        <div className="track-card glass-widget relative rounded-card p-4 max-[390px]:px-3">
                           <TrackPreview
                             tripId={tripId}
                             track={t}
@@ -450,10 +504,10 @@ function Days({
                               {note}
                             </p>
                           )}
-                          <div className="flex items-center gap-1.5 text-label text-muted capitalize max-[380px]:flex-wrap">
+                          <div className="track-meta flex items-center gap-1.5 text-label text-muted capitalize">
                             {editable && !ending && planner.handle(t)}
                             <Icon size={24} className="shrink-0 text-accent" />
-                            <span className="min-w-0 font-medium wrap-anywhere">
+                            <span className="min-w-0 grow font-medium wrap-anywhere">
                               {airport ? "Flight" : label}
                             </span>
                             {t.hotelMode !== "rest" && (
@@ -512,14 +566,11 @@ function Days({
             {planner.dragging ? (
               "Drop at end"
             ) : (
-              <>
-                <TrackEditor
-                  {...editor}
-                  insert={{ day: selected }}
-                  signature={signature}
-                />
-                Add at end
-              </>
+              <TrackEditor
+                {...editor}
+                insert={{ day: selected }}
+                signature={signature}
+              />
             )}
           </div>
         )}
@@ -743,7 +794,7 @@ export function TripHeader({
                   className="min-h-11 text-label text-accent hover:underline"
                   onClick={() => setExtra(true)}
                 >
-                  more
+                  + Add city
                 </button>
               )}
             </div>

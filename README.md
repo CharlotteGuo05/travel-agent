@@ -2,6 +2,8 @@
 
 A mobile-first web app for planning trips with friends. Create a Trip, choose a cover and browse your upcoming and past Trips. Sign in through Me with a real local account.
 
+[Preview preparation and rollback](docs/preview-readiness.md)
+
 ## Run locally
 
 Use Node.js 24 and npm. From the repository root:
