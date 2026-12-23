@@ -1055,6 +1055,19 @@ test("Wishlist saves undated ideas, groups by type and keeps the selected day", 
   });
   const timeline = page.locator(".trip-timeline");
   if (info.project.name === "desktop") {
+    await move.hover();
+    await page.mouse.down();
+    const source = page.locator("[data-moving]");
+    await expect(source).toHaveAttribute("data-moving", "pressed");
+    await expect(source).not.toHaveCSS("box-shadow", "none");
+    await timeline.getByText("No plans yet").hover();
+    await expect(source).toHaveAttribute("data-moving", "dragging");
+    await expect(page.locator("[data-move-target]")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(page.locator("[data-moving],[data-move-target]")).toHaveCount(
+      0,
+    );
     await move.dragTo(timeline.getByText("No plans yet"));
   } else {
     await move.click();

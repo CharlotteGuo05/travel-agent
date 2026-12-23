@@ -111,9 +111,34 @@ export function usePlanner(
   function begin(e: React.PointerEvent<HTMLButtonElement>, track: Track) {
     if (lock.current || !e.isPrimary || e.button !== 0) return;
     cleanup.current();
+    const source = e.currentTarget.closest<HTMLElement>("[data-move-card]");
+    source?.setAttribute("data-moving", "pressed");
+    let target: HTMLElement | undefined;
+    function dropAt(x: number, y: number) {
+      return document
+        .elementFromPoint(x, y)
+        ?.closest<HTMLElement>("[data-drop]");
+    }
+    function highlight(x: number, y: number) {
+      const zone = dropAt(x, y);
+      const next = zone?.matches(".trip-timeline")
+        ? zone.lastElementChild
+        : zone?.matches("li")
+          ? (zone.querySelector("[data-move-card]") ?? zone)
+          : zone;
+      const card =
+        next instanceof HTMLElement && next !== source && !next.contains(source)
+          ? next
+          : undefined;
+      if (target === card) return;
+      target?.removeAttribute("data-move-target");
+      target = card;
+      target?.setAttribute("data-move-target", "");
+    }
     let started = false;
     function start() {
       started = true;
+      source?.setAttribute("data-moving", "dragging");
       expand(false);
       notify("");
     }
@@ -131,17 +156,20 @@ export function usePlanner(
       }
       if (!started) return;
       ev.preventDefault();
-      const y = ev.clientY;
+      const { clientX: x, clientY: y } = ev;
+      highlight(x, y);
       clearInterval(scrollTimer);
       if (y < 55 || y > innerHeight - 75)
-        scrollTimer = window.setInterval(
-          () => window.scrollBy(0, y < 55 ? -14 : 14),
-          20,
-        );
+        scrollTimer = window.setInterval(() => {
+          window.scrollBy(0, y < 55 ? -14 : 14);
+          highlight(x, y);
+        }, 20);
     }
     function stop() {
       clearInterval(scrollTimer);
       clearTimeout(timer);
+      source?.removeAttribute("data-moving");
+      target?.removeAttribute("data-move-target");
       window.removeEventListener("pointermove", motion);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", stop);
@@ -154,9 +182,7 @@ export function usePlanner(
     function finish(ev: PointerEvent) {
       if (ev.pointerId !== e.pointerId) return;
       if (started) {
-        const hover = document
-          .elementFromPoint(ev.clientX, ev.clientY)
-          ?.closest<HTMLElement>("[data-drop]");
+        const hover = dropAt(ev.clientX, ev.clientY);
         ev.preventDefault();
         if (hover) void move(track, JSON.parse(hover.dataset.drop!));
       } else if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6)

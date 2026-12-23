@@ -470,3 +470,18 @@ html {
     scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom));
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-move-card] {
+    transition: box-shadow 130ms ease-out;
+  }
+}
+[data-move-card][data-moving="pressed"] {
+  box-shadow: 0 3px 10px rgb(42 44 48 / 24%);
+}
+[data-move-card][data-moving="dragging"] {
+  box-shadow: 0 6px 16px rgb(42 44 48 / 30%);
+}
+[data-move-target] {
+  box-shadow: 0 2px 8px rgb(42 44 48 / 20%);
+}

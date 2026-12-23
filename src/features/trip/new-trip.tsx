@@ -298,6 +298,7 @@ function Days({
                     {items.map((t) => (
                       <div
                         key={t.id}
+                        data-move-card
                         className="relative rounded-2xl bg-neutral-pill p-3"
                       >
                         <TrackPreview track={t} tripId={tripId} />
@@ -484,7 +485,10 @@ function Days({
                           </>
                         )}
                         <span className="absolute top-5 -left-1 size-2 rounded-full bg-baby-blue" />
-                        <div className="track-card glass-widget relative rounded-card p-4 max-[390px]:px-3">
+                        <div
+                          data-move-card
+                          className="track-card glass-widget relative rounded-card p-4 max-[390px]:px-3"
+                        >
                           <TrackPreview
                             tripId={tripId}
                             track={t}
