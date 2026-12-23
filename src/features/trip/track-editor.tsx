@@ -43,6 +43,8 @@ type Props = {
   last: string;
   day: string;
   zone: string;
+  insert?: import("./placement").Target;
+  signature?: string;
   wishlist?: boolean;
   track?: Track;
   event?: string;
@@ -66,7 +68,15 @@ export function TrackEditor(props: Props) {
       }}
     >
       <Dialog.Trigger asChild>
-        {props.track ? (
+        {props.insert ? (
+          <button
+            type="button"
+            className="grid size-9 place-items-center rounded-full text-muted hover:bg-baby-blue"
+            aria-label="Add here"
+          >
+            <Plus size={15} />
+          </button>
+        ) : props.track ? (
           <button
             aria-label={["Edit", props.event, props.track.title]
               .filter(Boolean)
@@ -133,6 +143,8 @@ function Editor({
   zone,
   ending,
   wishlist = false,
+  insert,
+  signature,
   track,
   changed,
   saving,
@@ -420,6 +432,8 @@ function Editor({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...draft,
+            insert,
+            signature,
             booking: remove
               ? undefined
               : await uploadBooking(tripId, booking, setMessage),

@@ -9,13 +9,22 @@ export type TimelineEntry = {
   ending: boolean;
 };
 
+export function rank(e: TimelineEntry) {
+  if (e.time)
+    return e.instant ?? Date.parse(e.track.date + "T" + e.time + "Z") / 1000;
+  return (
+    (!e.ending ? e.track.rank : null) ?? 1e12 + (e.track.createdEpoch ?? 0)
+  );
+}
+
 // Display by each endpoint's calendar date, but order by its actual instant.
 export function timelineForDay(tracks: Track[], day: string, filter = "all") {
   const entries: TimelineEntry[] = [];
   for (const track of tracks) {
+    if (track.planningState === "wishlist") continue;
     if (filter !== "all" && track.status !== filter) continue;
-    const flight = track.kind === "flight",
-      hotel = track.kind === "hotel";
+    const flight = track.kind === "flight" && !!track.endDate,
+      hotel = track.kind === "hotel" && !!track.endDate;
     if (track.date === day)
       entries.push({
         track,
@@ -34,6 +43,10 @@ export function timelineForDay(tracks: Track[], day: string, filter = "all") {
       });
   }
   return entries.sort((a, b) => {
+    if (a.track.rank != null || b.track.rank != null) {
+      const delta = rank(a) - rank(b);
+      if (delta) return delta;
+    }
     if (Boolean(a.time) !== Boolean(b.time)) return a.time ? -1 : 1;
     const order =
       a.instant !== null && b.instant !== null

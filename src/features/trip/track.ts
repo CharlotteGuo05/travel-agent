@@ -43,6 +43,9 @@ export type Track = Fields & {
   startEpoch?: number | null;
   endEpoch?: number | null;
   createdEpoch?: number;
+  rank?: number | null;
+  band?: string | null;
+  savedDay?: string | null;
 };
 export type Problems = Partial<Record<keyof Fields, string>>;
 
@@ -95,6 +98,15 @@ export function validateTrack(values: Fields) {
     return errors;
   }
   if (!validDate(values.date)) errors.date = "Choose a valid date.";
+  if (
+    (flight || hotel) &&
+    !values.time &&
+    !values.endTime &&
+    !values.endDate &&
+    "rank" in values &&
+    values.rank != null
+  )
+    return errors;
   if (flight || hotel || values.endDate) {
     if (!validDate(values.endDate)) errors.endDate = "Choose a valid date.";
     else if (!flight && values.endDate < values.date)

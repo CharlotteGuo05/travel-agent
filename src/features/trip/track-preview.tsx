@@ -267,7 +267,7 @@ export function TrackPreview({
               <Dialog.Description className="mt-1 text-sm text-muted">
                 {t.planningState === "wishlist" ? (
                   "Wishlist"
-                ) : t.kind === "hotel" ? (
+                ) : t.kind === "hotel" && t.endDate ? (
                   <>
                     <span className="block">
                       Check-in · {t.date} {t.time || "Anytime"}
