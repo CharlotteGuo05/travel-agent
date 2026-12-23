@@ -1153,7 +1153,13 @@ test("Wishlist saves undated ideas, groups by type and keeps the selected day", 
       type: "touchStart",
       touchPoints: [point],
     });
-    await expect(page.getByText("Drop at end")).toBeVisible();
+    await expect(
+      list.getByRole("button", { name: /Wishlist ·/ }),
+    ).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      page.getByRole("button", { name: "Add at end" }),
+    ).toBeVisible();
+    await expect(page.getByText("Art museum", { exact: true })).toHaveCount(1);
     const dest = await timeline
       .getByText("Dinner", { exact: true })
       .boundingBox();

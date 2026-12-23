@@ -470,9 +470,3 @@ html {
     scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom));
   }
 }
-
-[data-over="true"] {
-  outline: 3px solid var(--color-accent);
-  outline-offset: -3px;
-  background-color: var(--color-baby-blue);
-}

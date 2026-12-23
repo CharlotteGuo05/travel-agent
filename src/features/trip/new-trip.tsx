@@ -401,15 +401,13 @@ function Days({
                         </span>
                       )}
                       <span className="h-px flex-1 bg-line" />
-                      {planner.dragging
-                        ? "Drop here"
-                        : editable && (
-                            <TrackEditor
-                              {...editor}
-                              insert={insert}
-                              signature={signature}
-                            />
-                          )}
+                      {editable && (
+                        <TrackEditor
+                          {...editor}
+                          insert={insert}
+                          signature={signature}
+                        />
+                      )}
                     </li>
                     {leg && (
                       <li
@@ -563,15 +561,11 @@ function Days({
             data-drop={JSON.stringify({ day: selected })}
             className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-sm text-muted"
           >
-            {planner.dragging ? (
-              "Drop at end"
-            ) : (
-              <TrackEditor
-                {...editor}
-                insert={{ day: selected }}
-                signature={signature}
-              />
-            )}
+            <TrackEditor
+              {...editor}
+              insert={{ day: selected }}
+              signature={signature}
+            />
           </div>
         )}
       </div>

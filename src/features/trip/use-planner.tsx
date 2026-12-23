@@ -31,7 +31,6 @@ export function usePlanner(
   const [conflict, setConflict] = useState(false);
   const [destination, setDestination] = useState("");
   const [menu, setMenu] = useState<Track>();
-  const [drag, setDrag] = useState<{ title: string; x: number; y: number }>();
   const lock = useRef(false);
   const cleanup = useRef<() => void>(() => {});
   useEffect(() => () => cleanup.current(), []);
@@ -112,14 +111,10 @@ export function usePlanner(
   function begin(e: React.PointerEvent<HTMLButtonElement>, track: Track) {
     if (lock.current || !e.isPrimary || e.button !== 0) return;
     cleanup.current();
-    let started = false,
-      hover: HTMLElement | null = null;
-    const x = e.clientX,
-      y = e.clientY;
+    let started = false;
     function start() {
       started = true;
       expand(false);
-      setDrag({ title: track.title, x, y });
       notify("");
     }
     const timer =
@@ -136,25 +131,17 @@ export function usePlanner(
       }
       if (!started) return;
       ev.preventDefault();
-      const { clientX: x, clientY: y } = ev;
-      setDrag({ title: track.title, x, y });
+      const y = ev.clientY;
       clearInterval(scrollTimer);
       if (y < 55 || y > innerHeight - 75)
         scrollTimer = window.setInterval(
           () => window.scrollBy(0, y < 55 ? -14 : 14),
           20,
         );
-      hover?.removeAttribute("data-over");
-      hover =
-        document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]") ??
-        null;
-      hover?.setAttribute("data-over", "true");
     }
     function stop() {
       clearInterval(scrollTimer);
       clearTimeout(timer);
-      hover?.removeAttribute("data-over");
-      setDrag(undefined);
       window.removeEventListener("pointermove", motion);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", stop);
@@ -167,7 +154,9 @@ export function usePlanner(
     function finish(ev: PointerEvent) {
       if (ev.pointerId !== e.pointerId) return;
       if (started) {
-        motion(ev);
+        const hover = document
+          .elementFromPoint(ev.clientX, ev.clientY)
+          ?.closest<HTMLElement>("[data-drop]");
         ev.preventDefault();
         if (hover) void move(track, JSON.parse(hover.dataset.drop!));
       } else if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6)
@@ -185,7 +174,7 @@ export function usePlanner(
     return (
       <button
         type="button"
-        className="relative grid min-h-11 min-w-8 cursor-grab touch-none place-items-center rounded-full text-muted select-none hover:bg-baby-blue"
+        className="relative grid min-h-11 min-w-8 cursor-grab touch-none place-items-center rounded-full text-muted select-none active:cursor-grabbing"
         aria-label={"Move " + t.title}
         title="Drag or tap to move"
         disabled={!!preview}
@@ -203,17 +192,6 @@ export function usePlanner(
   const fixed = menu?.time || menu?.endDate;
   const controls = (
     <>
-      {drag && (
-        <div
-          className="pointer-events-none fixed z-50 max-w-52 truncate rounded-full bg-baby-blue px-4 py-2 text-sm font-semibold shadow-lg"
-          style={{
-            left: Math.max(4, Math.min(drag.x, innerWidth - 210)),
-            top: drag.y - 52,
-          }}
-        >
-          {drag.title}
-        </div>
-      )}
       {notice && (
         <div
           role="status"
@@ -338,6 +316,5 @@ export function usePlanner(
     controls,
     pending: !!preview,
     tracks: preview ?? tracks,
-    dragging: !!drag,
   };
 }
