@@ -275,16 +275,13 @@ function Days({
         className="trip-timeline min-w-0"
         data-drop={JSON.stringify({ day: selected })}
       >
-        <h3 className="mb-2 text-2xl font-semibold">
-          {fmt(selected, { weekday: "short", month: "short", day: "numeric" })}
-        </h3>
         {!items.length ? (
-          <p className="mt-5 flex items-center gap-2 text-sm text-muted">
+          <p className="flex items-center gap-2 text-sm text-muted">
             <CalendarCheck size={17} />
             {filter === "all" ? "No plans yet" : "No matching plans"}
           </p>
         ) : (
-          <ol className="mt-3 grid gap-4">
+          <ol className="grid gap-4">
             {items.map(
               ({ track: t, event, time, ending, paired }, rowIndex) => {
                 const Icon = icons[t.kind] ?? MapPin;
