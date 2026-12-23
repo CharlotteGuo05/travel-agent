@@ -1055,6 +1055,9 @@ test("Wishlist saves undated ideas, groups by type and keeps the selected day", 
   });
   const timeline = page.locator(".trip-timeline");
   if (info.project.name === "desktop") {
+    const card = list.locator("[data-move-card]").filter({ has: move });
+    const shadow = () => card.evaluate((el) => getComputedStyle(el).boxShadow);
+    const originalShadow = await shadow();
     await move.hover();
     await page.mouse.down();
     const source = page.locator("[data-moving]");
@@ -1065,6 +1068,24 @@ test("Wishlist saves undated ideas, groups by type and keeps the selected day", 
     await expect(page.locator("[data-move-target]")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await page.mouse.up();
+    await expect(page.locator("[data-moving],[data-move-target]")).toHaveCount(
+      0,
+    );
+    await expect.poll(shadow).toBe(originalShadow);
+    // A control outside the drop zones can consume the release event.
+    await move.hover();
+    await page.mouse.down();
+    await page.mouse.move(5, 300);
+    await expect(source).toHaveAttribute("data-moving", "dragging");
+    await page.evaluate(() =>
+      document.addEventListener(
+        "pointerup",
+        (event) => event.stopPropagation(),
+        { once: true },
+      ),
+    );
+    await page.mouse.up();
+    await expect.poll(shadow, { timeout: 1500 }).toBe(originalShadow);
     await expect(page.locator("[data-moving],[data-move-target]")).toHaveCount(
       0,
     );

@@ -111,7 +111,10 @@ export function usePlanner(
   function begin(e: React.PointerEvent<HTMLButtonElement>, track: Track) {
     if (lock.current || !e.isPrimary || e.button !== 0) return;
     cleanup.current();
-    const source = e.currentTarget.closest<HTMLElement>("[data-move-card]");
+    const grip = e.currentTarget;
+    const { pointerId } = e;
+    grip.setPointerCapture(pointerId);
+    const source = grip.closest<HTMLElement>("[data-move-card]");
     source?.setAttribute("data-moving", "pressed");
     let target: HTMLElement | undefined;
     function dropAt(x: number, y: number) {
@@ -146,7 +149,8 @@ export function usePlanner(
       e.pointerType === "touch" ? setTimeout(start, 300) : undefined;
     let scrollTimer: number | undefined;
     function motion(ev: PointerEvent) {
-      if (ev.pointerId !== e.pointerId) return;
+      if (ev.pointerId !== pointerId) return;
+      if (ev.buttons === 0) return stop();
       if (
         !started &&
         Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 5
@@ -171,28 +175,36 @@ export function usePlanner(
       source?.removeAttribute("data-moving");
       target?.removeAttribute("data-move-target");
       window.removeEventListener("pointermove", motion);
-      window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("pointerup", finish, true);
+      window.removeEventListener("pointercancel", cancel, true);
+      grip.removeEventListener("lostpointercapture", cancel);
+      if (grip.hasPointerCapture(pointerId))
+        grip.releasePointerCapture(pointerId);
+      cleanup.current = () => {};
       window.removeEventListener("keydown", escape);
       window.removeEventListener("blur", stop);
+    }
+    function cancel(ev: PointerEvent) {
+      if (ev.pointerId === pointerId) stop();
     }
     function escape(ev: KeyboardEvent) {
       if (ev.key === "Escape") stop();
     }
     function finish(ev: PointerEvent) {
-      if (ev.pointerId !== e.pointerId) return;
+      if (ev.pointerId !== pointerId) return;
+      stop();
       if (started) {
         const hover = dropAt(ev.clientX, ev.clientY);
         ev.preventDefault();
         if (hover) void move(track, JSON.parse(hover.dataset.drop!));
       } else if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6)
         setMenu(track);
-      stop();
     }
     cleanup.current = stop;
     window.addEventListener("pointermove", motion, { passive: false });
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", stop);
+    window.addEventListener("pointerup", finish, true);
+    window.addEventListener("pointercancel", cancel, true);
+    grip.addEventListener("lostpointercapture", cancel);
     window.addEventListener("keydown", escape);
     window.addEventListener("blur", stop);
   }

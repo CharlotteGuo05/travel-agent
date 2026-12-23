@@ -472,7 +472,7 @@ html {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-move-card] {
+  [data-move-card][data-moving] {
     transition: box-shadow 130ms ease-out;
   }
 }
