@@ -25,3 +25,12 @@ docker exec "$db" createdb -U postgres upgrade_test
   done
   cat supabase/tests/upgrade.sql supabase/tests/schema.sql
 } | docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d upgrade_test
+
+# A production build must accept the upgraded schema and reject a missing field.
+docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d upgrade_test < supabase/release-check.sql
+docker exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d upgrade_test -c 'alter table travel.trip_tracks rename hotel_rest to missing_field'
+if output=$(docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d upgrade_test < supabase/release-check.sql 2>&1); then
+  echo "Release check accepted an incomplete schema" >&2
+  exit 1
+fi
+grep -F 'Missing or incompatible trip_tracks columns: hotel_rest' <<<"$output"
