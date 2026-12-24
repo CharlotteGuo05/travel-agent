@@ -75,7 +75,7 @@ export function Gallery({
         }
       >
         <Hero
-          editable={trip.owned || !!trip.canEditTracks}
+          editable={!trip.maintenance && (trip.owned || !!trip.canEditTracks)}
           emoji={trip.emoji}
           image={file ?? cover}
           change={change}
