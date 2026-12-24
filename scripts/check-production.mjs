@@ -5,6 +5,25 @@ if (
   process.env.VERCEL_ENV === "production" ||
   process.argv.includes("--check")
 ) {
+  if (process.env.VERCEL_ENV === "production") {
+    const origin = process.env.APP_ORIGIN;
+    if (
+      !origin?.startsWith("https://") ||
+      !URL.canParse(origin) ||
+      new URL(origin).origin !== origin
+    )
+      throw Error("Set APP_ORIGIN to the exact HTTPS production origin.");
+    if (!/^[a-f0-9]{64}$/i.test(process.env.USER_ID_KEY ?? ""))
+      throw Error("Invalid production USER_ID_KEY.");
+    for (const name of [
+      "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY",
+      "GOOGLE_PLACES_API_KEY",
+      "AERODATABOX_RAPIDAPI_KEY",
+    ]) {
+      if (!process.env[name]?.trim())
+        console.warn("Integration not configured:", name);
+    }
+  }
   const latest = readdirSync(
     new URL("../supabase/migrations/", import.meta.url),
   )

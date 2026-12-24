@@ -6,6 +6,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "release:smoke": "node scripts/release-smoke.mjs",
     "dev": "next dev",
     "build": "node scripts/check-production.mjs && next build",
     "start": "next start",

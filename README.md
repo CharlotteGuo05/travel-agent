@@ -8,6 +8,8 @@ Use **Me → Help → Add to Home Screen** to install Travel Agent. The app open
 
 [Mobile QA and device sign-off](docs/mobile-qa.md)
 
+[Production release and recovery](docs/production-release.md)
+
 ## Run locally
 
 Use Node.js 24 and npm. From the repository root:
