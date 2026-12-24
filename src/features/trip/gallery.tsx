@@ -70,7 +70,7 @@ export function Gallery({
           "relative grid w-full gap-1 overflow-hidden rounded-3xl " +
           (file || cover || gallery.length
             ? "h-48 sm:h-64 "
-            : "h-32 sm:h-36 ") +
+            : "h-28 sm:h-36 ") +
           (gallery.length ? "grid-cols-[2fr_1fr]" : "grid-cols-1")
         }
       >

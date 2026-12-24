@@ -62,7 +62,7 @@ test("create from guest, persist, open day one, filter and protect cover", async
     .getByRole("option", { name: /^Osaka/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "more", exact: true }).click();
+  await page.getByRole("button", { name: "+ Add city", exact: true }).click();
   await city.last().fill("Seoul");
   await page
     .getByRole("option", { name: /^Seoul/ })

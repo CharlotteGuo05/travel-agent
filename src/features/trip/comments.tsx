@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { MessageCircle, Check, X, Trash2 } from "lucide-react";
 import { BottomSheet } from "../../components/ui/sheet";
 import { Button } from "../../components/ui/primitives";
@@ -149,9 +149,11 @@ export function Comments({ trip }: { trip: Trip }) {
       </form>
     );
   }
+  const opener = useRef<HTMLButtonElement>(null);
   const trigger = (
     <button
       type="button"
+      ref={opener}
       onClick={desktop ? () => toggle(!open) : undefined}
       aria-expanded={open}
       aria-label={"Comments" + (count ? ", " + count + " unresolved" : "")}
@@ -167,6 +169,7 @@ export function Comments({ trip }: { trip: Trip }) {
   );
   function toggle(v: boolean) {
     setOpen(v);
+    if (!v && desktop) opener.current?.focus();
     if (v) {
       setResolved(false);
       void refresh();
@@ -276,6 +279,9 @@ export function Comments({ trip }: { trip: Trip }) {
       {trigger}
       {open && (
         <aside
+          onKeyDown={(e) => {
+            if (e.key === "Escape") toggle(false);
+          }}
           data-comments
           aria-label="Comments"
           className="glass glass-sheet fixed top-0 right-0 bottom-24 z-10 flex flex-col border-l border-line bg-surface px-6 pb-3 text-left"
@@ -283,6 +289,7 @@ export function Comments({ trip }: { trip: Trip }) {
           <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-transparent py-4">
             <h2 className="text-xl font-semibold">Comments</h2>
             <button
+              autoFocus
               aria-label="Close"
               className="glass-pill grid size-11 place-items-center rounded-full bg-neutral-pill"
               onClick={() => toggle(false)}

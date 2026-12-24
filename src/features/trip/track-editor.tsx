@@ -81,10 +81,15 @@ export function TrackEditor(props: Props) {
         ) : props.insert ? (
           <button
             type="button"
-            className="grid size-9 place-items-center rounded-full text-muted hover:bg-baby-blue"
-            aria-label="Add here"
+            className={
+              props.insert.before
+                ? "grid size-11 place-items-center rounded-full text-muted hover:bg-baby-blue"
+                : "flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl hover:bg-baby-blue"
+            }
+            aria-label={props.insert.before ? "Add here" : undefined}
           >
-            <Plus size={15} />
+            <Plus size={17} />
+            {!props.insert.before && "Add at end"}
           </button>
         ) : props.track ? (
           <button

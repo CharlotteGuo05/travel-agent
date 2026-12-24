@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  ChevronDown,
   LocateFixed,
   Map as MapIcon,
   Plane,
@@ -48,6 +49,7 @@ export function TripMap({
   stops: Stop[];
   day: string;
 }) {
+  const [collapsed, collapse] = useState(false);
   const [lookup] = useState(resolver);
   const [retry, setRetry] = useState(0);
 
@@ -147,6 +149,7 @@ export function TripMap({
   return (
     <section
       aria-label="Trip map"
+      data-collapsed={collapsed}
       data-ready={layer ? "" : undefined}
       className="trip-map glass-widget min-w-0 rounded-card p-2"
     >
@@ -159,12 +162,22 @@ export function TripMap({
           <button
             type="button"
             className={control + " w-11"}
+            data-fit
             aria-label="Fit all stops"
             onClick={layer.fit}
           >
             <LocateFixed size={16} />
           </button>
         )}
+        <button
+          type="button"
+          className="map-toggle size-11 place-items-center rounded-full hover:bg-neutral-pill"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Show map" : "Hide map"}
+          onClick={() => collapse(!collapsed)}
+        >
+          <ChevronDown size={18} className={collapsed ? "" : "rotate-180"} />
+        </button>
       </div>
       <div
         className={

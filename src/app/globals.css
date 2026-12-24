@@ -2,7 +2,7 @@
 
 @theme {
   --font-sans: -apple-system, "Inter", "Helvetica Neue", system-ui, sans-serif;
-  --font-weight-semibold: 500;
+  --font-weight-semibold: 600;
   --font-weight-bold: 600;
   --radius-3xl: 2rem;
   --color-ink: #20252b;
@@ -67,16 +67,8 @@ h3 {
 /* A neutral pearl canvas gives transparent edges contrast even without a cover. */
 body {
   background:
-    radial-gradient(ellipse at 6% 10%, #fff9, transparent 44%),
-    linear-gradient(
-      128deg,
-      transparent 34%,
-      #fff8 44%,
-      transparent 45% 69%,
-      #fff7 76%,
-      transparent 82%
-    ),
-    #e9ebef;
+    radial-gradient(ellipse at 8% 0%, #fff, transparent 52%),
+    radial-gradient(ellipse at 94% 12%, #d9ecfc, transparent 50%), #edf0f5;
   background-attachment: fixed;
 }
 [data-trip-detail] {
@@ -381,7 +373,38 @@ html {
   background: var(--color-surface, white);
   overflow: hidden;
 }
-.wish-handle {
+.track-card {
+  container-type: inline-size;
+}
+@container (width < 17rem) {
+  .track-meta {
+    flex-wrap: wrap;
+  }
+  .track-meta .glass-pill {
+    order: 1;
+    margin: 0 auto 0 0;
+  }
+  .track-meta span:first-of-type {
+    flex: 1 0 calc(100% - 7.5rem);
+  }
+}
+.wish-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--color-surface);
+}
+.wish-body {
+  align-content: start;
+}
+.wish-handle,
+.map-toggle {
   display: none;
 }
 [data-trip-detail]:has([data-comments]) .trip-wishlist {
@@ -406,12 +429,37 @@ html {
     display: flex;
     touch-action: none;
   }
+  .map-toggle {
+    display: grid;
+  }
+  .trip-map[data-collapsed="true"] > :not(:first-child),
+  .trip-map[data-collapsed="true"] [data-fit] {
+    display: none;
+  }
+  .wish-toolbar {
+    padding-block: 0.25rem;
+    justify-content: end;
+  }
+  .wish-handle {
+    position: relative;
+    padding-top: 1rem;
+  }
+  .wish-handle::before {
+    content: "";
+    position: absolute;
+    top: 0.5rem;
+    left: calc(50% - 1rem);
+    width: 2rem;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--color-line);
+  }
   .wish-heading,
   .trip-wishlist[data-expanded="false"] .wish-body {
     display: none;
   }
   .wish-body {
-    max-height: 54dvh;
+    max-height: min(54dvh, calc(100dvh - 10rem - env(safe-area-inset-bottom)));
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -423,8 +471,17 @@ html {
   }
 }
 
-[data-over="true"] {
-  outline: 3px solid var(--color-accent);
-  outline-offset: -3px;
-  background-color: var(--color-baby-blue);
+@media (prefers-reduced-motion: no-preference) {
+  [data-move-card][data-moving] {
+    transition: box-shadow 130ms ease-out;
+  }
+}
+[data-move-card][data-moving="pressed"] {
+  box-shadow: 0 3px 10px rgb(42 44 48 / 24%);
+}
+[data-move-card][data-moving="dragging"] {
+  box-shadow: 0 6px 16px rgb(42 44 48 / 30%);
+}
+[data-move-target] {
+  box-shadow: 0 2px 8px rgb(42 44 48 / 20%);
 }
