@@ -6,6 +6,8 @@ A mobile-first web app for planning trips with friends. Create a Trip, choose a 
 
 Use **Me → Help → Add to Home Screen** to install Travel Agent. The app opens at /trips and requires an internet connection. Regenerate the app icons with `node scripts/app-icons.mjs`. Vercel Preview uses separate settings documented above. Local development and production use the names below.
 
+[Mobile QA and device sign-off](docs/mobile-qa.md)
+
 ## Run locally
 
 Use Node.js 24 and npm. From the repository root:
@@ -38,11 +40,11 @@ Open [localhost:3000](http://localhost:3000) and choose **Me → Create UserID**
 
 ```sh
 npm run check
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:e2e
 ```
 
-The check runs Prettier, ESLint, strict TypeScript with generated Next.js types, Vitest and a production build. Run it again after changing source files. Playwright starts that build on port 3100 and checks desktop and emulated mobile layouts. On Linux, use `npx playwright install --with-deps chromium` if browser libraries are missing.
+The check runs Prettier, ESLint, strict TypeScript with generated Next.js types, Vitest and a production build. Run it again after changing source files. Playwright starts that build on port 3100 and checks desktop Chromium, Pixel 7 emulation and, with MOBILE_QA=1, selected iPhone 15 WebKit scenarios. On Linux, use `npx playwright install --with-deps chromium webkit` if browser libraries are missing.
 
 After `npm run db:up`, run `TEST_AUTH=1 npm run test:e2e` to include sign-in tests. They create test accounts. Use a local development database only.
 
