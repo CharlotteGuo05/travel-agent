@@ -44,3 +44,9 @@ Use the [isolated preview setup](preview-readiness.md). Do not use a production 
 5. Rehearse migrations on an isolated copy with fictional existing data. Compare trip counts, ordering, permissions and attachment reads before and after. Record rollback results.
 
 Block sign-off on unauthorized reads, data loss, silent overwrites, failed uploads or inaccessible core controls. Record pending checks separately from failures.
+
+## Production migration gate
+
+Vercel Production must use the repository build command `npm run build` with system environment variables enabled. It runs a read-only database check before Next.js builds. Preview and local builds skip production access. Missing tables, incompatible planning columns, missing constraints, an absent Wishlist index or an unreachable database block the build. The check never runs migrations.
+
+For every new migration, update `supabase/release-check.sql` and advance the filename in `scripts/check-production.mjs`. Apply reviewed migrations before releasing dependent code. If verification fails, keep the previous deployment active, check the database target and pending migrations, then rerun the build. Run `node --env-file=.env.local scripts/check-production.mjs --check` against the local test database to exercise the gate. CI verifies both a populated upgrade and a deliberately missing hotel_rest column in a disposable database.
