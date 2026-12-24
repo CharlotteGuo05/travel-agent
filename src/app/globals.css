@@ -485,3 +485,23 @@ html {
 [data-move-target] {
   box-shadow: 0 2px 8px rgb(42 44 48 / 20%);
 }
+
+body > header {
+  padding-top: max(1.25rem, env(safe-area-inset-top));
+}
+@media (display-mode: standalone) {
+  body {
+    min-height: 100dvh;
+  }
+}
+@media (max-width: 959.98px) {
+  body > header,
+  body main,
+  body:has([data-trip-detail]) main {
+    padding-left: max(var(--spacing-gutter), env(safe-area-inset-left));
+    padding-right: max(var(--spacing-gutter), env(safe-area-inset-right));
+  }
+  body:has(input:focus, textarea:focus) .trip-wishlist {
+    visibility: hidden;
+  }
+}

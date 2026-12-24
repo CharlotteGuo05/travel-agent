@@ -1,3 +1,4 @@
+import { serverSetting } from "./environment";
 import type { FlightInfo } from "../../features/trip/booking";
 
 type Movement = {
@@ -52,7 +53,7 @@ export function flightOptions(
   });
 }
 export async function lookup(date: string, number: string) {
-  const key = process.env.AERODATABOX_RAPIDAPI_KEY;
+  const key = serverSetting("AERODATABOX_RAPIDAPI_KEY");
   if (!key) return null;
   const host = "aerodatabox.p.rapidapi.com";
   const r = await fetch(

@@ -1,4 +1,5 @@
 "use client";
+import { InstallHelp } from "../../components/ui/web-app";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -239,6 +240,7 @@ export function Account({
           </Button>
         </>
       )}
+      {!join && <InstallHelp />}
     </div>
   );
 }

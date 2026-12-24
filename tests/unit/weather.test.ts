@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { parseMeteo } from "../../src/lib/server/open-meteo";
 import { expect, test } from "vitest";
 import {

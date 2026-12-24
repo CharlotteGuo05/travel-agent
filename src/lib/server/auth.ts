@@ -1,3 +1,4 @@
+import { serverSetting } from "./environment";
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { publicProfile, updateProfile } from "./profile";
@@ -12,7 +13,7 @@ import {
 
 const lifetime = 30 * 24 * 60 * 60;
 export function settings() {
-  const url = new URL(process.env.APP_ORIGIN ?? "");
+  const url = new URL(serverSetting("APP_ORIGIN") ?? "");
   const secure = url.protocol === "https:";
   if (
     !secure &&
@@ -22,7 +23,7 @@ export function settings() {
     )
   )
     throw new Error("HTTPS required");
-  const key = process.env.USER_ID_KEY;
+  const key = serverSetting("USER_ID_KEY");
   if (!key || !/^[a-f0-9]{64}$/i.test(key))
     throw new Error("Missing encryption key");
   return {

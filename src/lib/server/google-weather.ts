@@ -1,3 +1,4 @@
+import { serverSetting } from "./environment";
 import {
   forecastDays,
   type DailyWeather,
@@ -86,8 +87,8 @@ export function forecastUrl({
 }
 export async function googleForecast(city: Destination) {
   const key =
-    process.env.GOOGLE_WEATHER_API_KEY?.trim() ||
-    process.env.GOOGLE_PLACES_API_KEY?.trim();
+    serverSetting("GOOGLE_WEATHER_API_KEY")?.trim() ||
+    serverSetting("GOOGLE_PLACES_API_KEY")?.trim();
   if (!key) return null;
   try {
     const response = await fetch(forecastUrl(city), {
