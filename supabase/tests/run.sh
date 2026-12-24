@@ -12,3 +12,16 @@ docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
 cat supabase/tests/roles.sql supabase/migrations/*.sql \
   supabase/tests/fixtures.sql supabase/tests/schema.sql |
   docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres
+
+# Repeat on populated pre-Wishlist tables, using the same disposable cluster.
+docker exec "$db" createdb -U postgres upgrade_test
+{
+  for migration in supabase/migrations/*.sql; do
+    if [[ "$migration" == "supabase/migrations/20261222000100_wishlist.sql" ]]; then
+      cat supabase/tests/fixtures.sql
+      echo 'create temp table original_tracks as select to_jsonb(t) as record from travel.trip_tracks t;'
+    fi
+    cat "$migration"
+  done
+  cat supabase/tests/upgrade.sql supabase/tests/schema.sql
+} | docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d upgrade_test

@@ -6,6 +6,16 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
+    ...(process.env.MOBILE_QA === "1"
+      ? [
+          {
+            name: "iphone-webkit",
+            use: { ...devices["iPhone 15"] },
+            testMatch: /\/(web-app|weather|tracks|map|mobile-qa)\.spec\.ts$/,
+            grep: /one-click Editor|installation assets|standalone launch|revoked trips|blank day|daily map|long timeline/,
+          },
+        ]
+      : []),
   ],
   webServer: {
     env: { APP_ORIGIN: baseURL },

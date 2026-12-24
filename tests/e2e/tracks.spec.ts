@@ -797,6 +797,55 @@ test("one-click Editor invites, comment permissions, access changes and conflict
       }, filePath);
       expect(sizes).toEqual([100_000_000, 49]);
     }
+    // Exercise the two limits together, as well as a single multi-part file above.
+    const count = test.info().project.name === "desktop" ? 50 : 1;
+    const files: import("../../src/features/trip/booking").BookingFile[] = [];
+    for (let i = 0; i < count; i++) {
+      const path = base + "/files/" + crypto.randomUUID();
+      const bytes = Buffer.alloc(2_000_000, i);
+      bytes.write("%PDF-1.4");
+      const upload = await client.put(path, {
+        headers: {
+          ...headers,
+          "Content-Type": "application/pdf",
+          "X-File-Size": String(bytes.length),
+          "X-File-Part": "0",
+        },
+        data: bytes,
+      });
+      expect(upload.status()).toBe(200);
+      await upload.dispose();
+      files.push({
+        name: "pass-" + i + ".pdf",
+        data: path,
+        mime: "application/pdf",
+        size: bytes.length,
+        shared: true,
+      });
+    }
+    const passes = {
+      ...seed,
+      id: crypto.randomUUID(),
+      title: "Travel passes",
+      booking: { ...seed.booking, files },
+    };
+    if (count === 50) {
+      const overflow = async (extra: typeof files) =>
+        client.post(base + "/tracks", {
+          headers,
+          data: { ...passes, booking: { ...passes.booking, files: extra } },
+        });
+      expect((await overflow([...files, files[0]])).status()).toBe(422);
+      expect(
+        (
+          await overflow([{ ...files[0], size: 2_000_001 }, ...files.slice(1)])
+        ).status(),
+      ).toBe(422);
+    }
+    expect(
+      (await client.post(base + "/tracks", { headers, data: passes })).status(),
+    ).toBe(201);
+    const passPath = files[count - 1].data;
     await page.getByLabel("Trip options").click();
     await expect(page.getByText("Copy member link")).toHaveCount(0);
     await page.evaluate(() =>
@@ -845,6 +894,11 @@ test("one-click Editor invites, comment permissions, access changes and conflict
     await guest.getByRole("button", { name: "Join Trip" }).click();
     await expect(guest).toHaveURL(new RegExp("/trips/" + id));
     const viewer = guest.request;
+    const download = await viewer.get(passPath);
+    expect(download.status()).toBe(200);
+    expect((await download.body()).length).toBe(2_000_000);
+    expect(download.headers()["cache-control"]).toContain("no-store");
+    await download.dispose();
     expect((await viewer.get(links)).status()).toBe(403);
     expect(
       (await viewer.post(base + "/invitations", { headers })).status(),
@@ -903,6 +957,26 @@ test("one-click Editor invites, comment permissions, access changes and conflict
         },
       });
     expect((await editHeader()).ok()).toBe(true);
+    await page.reload();
+    await page
+      .getByRole("button", { name: "Edit Museum", exact: true })
+      .click();
+    const editor = page.getByRole("dialog");
+    const press = (name: string) =>
+      editor.getByRole("button", { name, exact: true }).click();
+    await press("Edit details");
+    await editor
+      .getByLabel("Itinerary title", { exact: true })
+      .fill("My pending draft");
+    await press("Continue");
+    await page.route(
+      "**/tracks/" + item.id,
+      (route) => route.abort("connectionfailed"),
+      { times: 1 },
+    );
+    await press("Save changes");
+    await expect(editor.getByRole("alert")).toContainText("Could not sync");
+    await expect(editor).toContainText("My pending draft");
     expect(
       (
         await viewer.patch(track, {
@@ -911,6 +985,17 @@ test("one-click Editor invites, comment permissions, access changes and conflict
         })
       ).ok(),
     ).toBeTruthy();
+    await press("Save changes");
+    await expect(editor).toContainText("Latest version");
+    await expect(editor).toContainText("New museum");
+    await press("Keep my draft");
+    await expect(editor).toContainText("My pending draft");
+    await press("Save changes");
+    await expect(editor).toHaveCount(0);
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Edit My pending draft" }),
+    ).toBeVisible();
     expect((await client.patch(track, { headers, data: item })).status()).toBe(
       409,
     );
@@ -924,6 +1009,7 @@ test("one-click Editor invites, comment permissions, access changes and conflict
     expect((await viewer.delete(member, { headers })).status()).toBe(403);
     expect((await client.delete(member, { headers })).ok()).toBeTruthy();
     expect((await viewer.get(track + "?preview=1")).status()).toBe(404);
+    expect((await viewer.get(passPath)).status()).toBe(404);
     expect((await redeem(viewer, revoked.path)).status()).toBe(404);
     expect((await redeem(viewer, join.path)).status()).toBe(404);
     expect(
