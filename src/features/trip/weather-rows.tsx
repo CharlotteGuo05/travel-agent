@@ -1,3 +1,5 @@
+import { dailyCities } from "./daily-weather";
+import type { Track } from "./track";
 import { useEffect, useState } from "react";
 import type { Destination } from "./places";
 import {
@@ -209,15 +211,18 @@ function Row({
   );
 }
 export function WeatherRows({
+  tracks,
   cities,
   date,
   tripId,
 }: {
+  tracks: Track[];
   cities: Destination[];
   date: string;
   tripId: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [choices, choose] = useState<Record<string, number>>({});
   const [attempts, tryAgain] = useState<Record<number, number>>({});
   const [cycle, reload] = useState(0);
   useEffect(() => {
@@ -237,6 +242,9 @@ export function WeatherRows({
     };
   }, [open]);
   if (!cities.length || !tripId) return null;
+  const visits = dailyCities(cities, tracks, date);
+  const selected = cities.find((c) => c.cityId === choices[date]);
+  const visible = visits.length ? visits : selected ? [selected] : [];
   return (
     <section
       aria-label="Weather"
@@ -258,7 +266,35 @@ export function WeatherRows({
           aria-live="polite"
           className="divide-y divide-line border-t border-line pb-1"
         >
-          {cities.map((city) => (
+          {!visits.length && (
+            <fieldset className="py-3">
+              <legend className="pt-3 text-sm font-semibold">
+                Choose a city for this day
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {cities.map((city) => (
+                  <button
+                    type="button"
+                    key={city.cityId}
+                    aria-pressed={selected?.cityId === city.cityId}
+                    className="glass-pill min-h-11 rounded-full px-4 text-sm aria-pressed:bg-baby-blue"
+                    onClick={() =>
+                      choose((old) => ({ ...old, [date]: city.cityId }))
+                    }
+                  >
+                    {city.city}
+                    {cities.some(
+                      (c) => c.city === city.city && c.cityId !== city.cityId,
+                    ) && ", " + (city.region || city.country)}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                Only changes the forecast. Your itinerary stays the same.
+              </p>
+            </fieldset>
+          )}
+          {visible.map((city) => (
             <Row
               key={[
                 tripId,
