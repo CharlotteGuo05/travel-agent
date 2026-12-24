@@ -1,3 +1,4 @@
+import { serverSetting } from "./environment";
 import "server-only";
 import { placesReason } from "./places-error";
 import { result } from "./auth";
@@ -11,7 +12,7 @@ type Suggestion = {
   };
 };
 export async function suggestPlaces(input: string, airport: boolean) {
-  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  const key = serverSetting("GOOGLE_PLACES_API_KEY")?.trim();
   function unavailable(reason: string, status?: number) {
     if (process.env.NODE_ENV === "development")
       console.warn("[places]", reason, status ?? "");
@@ -72,7 +73,7 @@ export async function suggestPlaces(input: string, airport: boolean) {
 }
 
 export async function placeZone(id: string) {
-  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  const key = serverSetting("GOOGLE_PLACES_API_KEY")?.trim();
   if (key)
     try {
       const r = await fetch(

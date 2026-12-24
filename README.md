@@ -2,7 +2,9 @@
 
 A mobile-first web app for planning trips with friends. Create a Trip, choose a cover and browse your upcoming and past Trips. Sign in through Me with a real local account.
 
-[Preview preparation and rollback](docs/preview-readiness.md)
+[Preview configuration, installation and rollback](docs/preview-readiness.md)
+
+Use **Me → Help → Add to Home Screen** to install Travel Agent. The app opens at /trips and requires an internet connection. Regenerate the app icons with `node scripts/app-icons.mjs`. Vercel Preview uses separate settings documented above. Local development and production use the names below.
 
 ## Run locally
 

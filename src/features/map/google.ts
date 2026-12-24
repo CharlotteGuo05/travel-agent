@@ -45,7 +45,7 @@ function timeout<T>(task: Promise<T>) {
 async function load() {
   const w = window as MapsWindow;
   if (!w.google?.maps?.importLibrary) {
-    const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
+    const key = process.env.TRAVEL_MAPS_BROWSER_KEY?.trim();
     if (!key) throw Error("Missing map key");
     const script = document.createElement("script");
     script.async = true;
@@ -159,7 +159,7 @@ export function createMap(sdk: SDK, host: HTMLElement) {
   return new sdk.Map(host, {
     center: { lat: 0, lng: 0 },
     zoom: 2,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID",
+    mapId: process.env.TRAVEL_MAP_ID || "DEMO_MAP_ID",
     disableDefaultUI: true,
     zoomControl: true,
     gestureHandling: "cooperative",

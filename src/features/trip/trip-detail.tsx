@@ -25,15 +25,30 @@ export function TripDetail({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    const path =
+      id === "new" ? "/api/me" : "/api/trips/" + encodeURIComponent(id);
+    async function checkAccess() {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch(path, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (
+          !controller.signal.aborted &&
+          [401, 403, 404].includes(response.status)
+        )
+          setState("unavailable");
+      } catch {
+        // A lost connection must not discard drafts.
+      }
+    }
     async function load() {
       try {
-        const response = await fetch(
-          id === "new" ? "/api/me" : "/api/trips/" + encodeURIComponent(id),
-          {
-            cache: "no-store",
-            signal: controller.signal,
-          },
-        );
+        const response = await fetch(path, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!response.ok) {
           setState(
             [401, 404].includes(response.status) ? "unavailable" : "error",
@@ -66,7 +81,11 @@ export function TripDetail({
       }
     }
     void load();
-    return () => controller.abort();
+    document.addEventListener("visibilitychange", checkAccess);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", checkAccess);
+    };
   }, [id]);
   const filter = readFilter(range ?? null);
   const back =

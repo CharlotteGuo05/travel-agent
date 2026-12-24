@@ -1,3 +1,4 @@
+import { serverSetting } from "./environment";
 import "server-only";
 import type { Stop } from "../../features/map/stops";
 import { modes, type Mode, type Estimates } from "../../features/map/travel";
@@ -99,8 +100,8 @@ async function duration(
 }
 export async function travelTimes(a: Stop, b: Stop, signal: AbortSignal) {
   const key =
-    process.env.GOOGLE_ROUTES_API_KEY?.trim() ||
-    process.env.GOOGLE_PLACES_API_KEY?.trim();
+    serverSetting("GOOGLE_ROUTES_API_KEY")?.trim() ||
+    serverSetting("GOOGLE_PLACES_API_KEY")?.trim();
   if (!key) return null;
   const issues: Partial<Record<Mode, string>> = {};
   const [Walk, Transit, Drive] = await Promise.all(
@@ -110,7 +111,7 @@ export async function travelTimes(a: Stop, b: Stop, signal: AbortSignal) {
     if (process.env.NODE_ENV === "development" && !signal.aborted)
       console.warn(
         "[routes] Google Routes API",
-        process.env.GOOGLE_ROUTES_API_KEY?.trim()
+        serverSetting("GOOGLE_ROUTES_API_KEY")?.trim()
           ? "GOOGLE_ROUTES_API_KEY"
           : "GOOGLE_PLACES_API_KEY",
         issues,

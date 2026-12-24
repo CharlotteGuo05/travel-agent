@@ -1,4 +1,5 @@
 "use client";
+import { GuestHint } from "../../components/ui/web-app";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ListFilter, Luggage, Plus } from "lucide-react";
@@ -99,7 +100,7 @@ export function TripList({ range }: { range?: string }) {
           <span className="glass-pill rounded-full bg-neutral-pill p-5 text-muted">
             <Luggage size={34} />
           </span>
-          <p className="text-muted">Your trips will appear here.</p>
+          <GuestHint />
           <div className="flex gap-2">
             <Button asChild variant="secondary">
               <Link href="/me">Sign in</Link>

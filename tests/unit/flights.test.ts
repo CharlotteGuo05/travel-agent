@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { test, expect } from "vitest";
 import { flightOptions } from "../../src/lib/server/flight-import";
 import { safeLink } from "../../src/features/trip/booking";

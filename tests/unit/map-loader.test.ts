@@ -8,7 +8,7 @@ afterEach(() => {
 });
 function setup() {
   vi.useFakeTimers();
-  vi.stubEnv("NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "test-key");
+  vi.stubEnv("TRAVEL_MAPS_BROWSER_KEY", "test-key");
   const scripts: HTMLScriptElement[] = [];
   const browser = {
     setTimeout,
