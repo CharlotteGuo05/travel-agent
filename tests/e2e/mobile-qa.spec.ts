@@ -63,3 +63,43 @@ test("long timeline survives ticket preview, day changes and disabled blur", asy
     ),
   ).toBe(true);
 });
+
+test("trip detail retries temporary failures, then supports in-place recovery", async ({
+  page,
+}) => {
+  let calls = 0;
+  await page.route("**/api/trips/demo", (r) =>
+    ++calls <= 2
+      ? r.fulfill({ status: 503, json: {} })
+      : r.fulfill({
+          json: {
+            id: "demo",
+            owned: true,
+            maintenance: true,
+            city: "Denver",
+            country: "United States",
+            timeZone: "America/Denver",
+            startDate: "2027-01-01",
+            endDate: "2027-01-02",
+            travelers: ["A"],
+            tracks: [
+              {
+                ...blankTrack,
+                id: "walk",
+                version: 1,
+                date: "2027-01-01",
+                title: "River walk",
+              },
+            ],
+          },
+        }),
+  );
+  await page.goto("/trips/demo?date=2027-01-01");
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("River walk", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Read-only while/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Add to Itinerary" }),
+  ).toHaveCount(0);
+  expect(calls).toBe(3);
+});

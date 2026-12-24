@@ -314,13 +314,25 @@ export async function tripRequest(
         ? result({ ok: true })
         : result({ error: "Trip unavailable." }, 404);
     }
-    const { rows } = await database().query(
-      `select t.id,coalesce(t.city,'') as city,coalesce(t.country,'') as country,t.destinations,t.start_date::text as "startDate",t.end_date::text as "endDate",
+    const read = (legacy: boolean) =>
+      database().query(
+        `select t.id,coalesce(t.city,'') as city,coalesce(t.country,'') as country,t.destinations,t.start_date::text as "startDate",t.end_date::text as "endDate",
  t.time_zone as "timeZone",coalesce(t.cover_emoji,'') as emoji,t.cover_image is not null as "hasImage",
  t.owner_id=s.user_id as owned,
  ${
    id
-     ? `${galleryIndex} as gallery,
+     ? legacy
+       ? `true as "maintenance",
+ coalesce((select json_agg(${trackJSON} order by x.local_date,x.starts_at nulls last,x.created_at,x.id)
+ from (select old.id,old.version,old.kind,old.title,old.status,old.local_date,old.end_date,
+ old.starts_at,old.ends_at,old.time_zone,old.end_time_zone,old.created_at,old.location,
+ old.airline,old.flight_number,old.departure_airport,old.arrival_airport,old.notes,old.bring,
+ extras.*,coalesce(to_jsonb(old)->>'planning_state','itinerary') as planning_state
+ from travel.trip_tracks old cross join lateral jsonb_to_record(to_jsonb(old)) as extras(
+ hotel_rest boolean,sort_key double precision,time_band text,saved_schedule jsonb,
+ estimated_duration_minutes integer,activity_type text,google_place_id text)
+ where old.trip_id=t.id) x),'[]') as tracks,`
+       : `${galleryIndex} as gallery,
  (select count(*)::int from travel.threads h where h.trip_id=t.id and h.resolution is null) as "openCount",
  ${canEdit} as "canEditTracks",
  coalesce((select json_agg(${trackJSON} order by x.local_date,x.starts_at nulls last,x.created_at,x.id) from travel.trip_tracks x where x.trip_id=t.id),'[]') as tracks,`
@@ -332,8 +344,21 @@ export async function tripRequest(
    where m.trip_id=t.id and u.id<>t.owner_id order by u.display_name)) as travelers
  from travel.trips t join travel.users owner on owner.id=t.owner_id join travel.sessions s on ${validSession}
  where ${access} and ($2::uuid is null or t.id=$2) order by t.start_date,t.id`,
-      [hash, id ?? null],
-    );
+        [hash, id ?? null],
+      );
+    // Retry only missing relations/columns on detail reads. Both paths share
+    // the same session and membership checks. Never retry a mutation here.
+    const { rows } = await read(false).catch((error: unknown) => {
+      if (
+        !id ||
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        (error.code !== "42703" && error.code !== "42P01")
+      )
+        throw error;
+      console.warn("Trip detail schema incomplete", error.code);
+      return read(true);
+    });
     if (id && !rows.length) return result({ error: "Trip unavailable." }, 404);
     return withSession(result(id ? rows[0] : { trips: rows }), token);
   } catch {

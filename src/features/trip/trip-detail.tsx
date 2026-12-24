@@ -22,6 +22,7 @@ export function TripDetail({
   const [state, setState] = useState<
     Trip | "loading" | "error" | "unavailable"
   >("loading");
+  const [attempt, retry] = useState(0);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -43,50 +44,60 @@ export function TripDetail({
         // A lost connection must not discard drafts.
       }
     }
-    async function load() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function load(repeated = false) {
       try {
         const response = await fetch(path, {
           cache: "no-store",
           signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
+        if ([502, 503, 504].includes(response.status) && !repeated) {
+          timer = setTimeout(() => void load(true), 600);
+          return;
+        }
         if (!response.ok) {
           setState(
-            [401, 404].includes(response.status) ? "unavailable" : "error",
+            [401, 403, 404].includes(response.status) ? "unavailable" : "error",
           );
           return;
         }
         const trip = await response.json();
         if (controller.signal.aborted) return;
+        if (id !== "new") {
+          setState(trip);
+          return;
+        }
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const day = localDay(timeZone, new Date());
-        setState(
-          id === "new"
-            ? {
-                id: "",
-                city: "",
-                country: "",
-                timeZone,
-                startDate: day,
-                endDate: day,
-                emoji: "",
-                owned: true,
-                hasImage: false,
-                travelers: [trip.displayName],
-                destinations: [],
-              }
-            : trip,
-        );
+        setState({
+          id: "",
+          city: "",
+          country: "",
+          timeZone,
+          startDate: day,
+          endDate: day,
+          emoji: "",
+          owned: true,
+          hasImage: false,
+          travelers: [trip.displayName],
+          destinations: [],
+        });
       } catch {
-        if (!controller.signal.aborted) setState("error");
+        if (controller.signal.aborted) return;
+        if (!repeated && navigator.onLine)
+          timer = setTimeout(() => void load(true), 600);
+        else setState("error");
       }
     }
     void load();
     document.addEventListener("visibilitychange", checkAccess);
     return () => {
+      clearTimeout(timer);
       controller.abort();
       document.removeEventListener("visibilitychange", checkAccess);
     };
-  }, [id]);
+  }, [id, attempt]);
   const filter = readFilter(range ?? null);
   const back =
     from === "me"
@@ -120,9 +131,17 @@ export function TripDetail({
       ) : state === "unavailable" ? (
         <p className="pt-14">Trip unavailable.</p>
       ) : (
-        <Button className="mt-14" onClick={() => location.reload()}>
-          Retry
-        </Button>
+        <div role="alert" className="grid justify-items-start gap-3 pt-16">
+          <p>Couldn’t load this trip. Check your connection and try again.</p>
+          <Button
+            onClick={() => {
+              setState("loading");
+              retry((n) => n + 1);
+            }}
+          >
+            Retry
+          </Button>
+        </div>
       )}
     </section>
   );
