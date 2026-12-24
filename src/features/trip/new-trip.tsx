@@ -611,7 +611,7 @@ export function TripHeader({
   const [choice, setChoice] = useState(date);
   const today = localDay(trip.timeZone, new Date());
   const { startDate: start, endDate: end, destinations: cities } = trip;
-  const editable = trip.owned || !!trip.canEditTracks;
+  const editable = !trip.maintenance && (trip.owned || !!trip.canEditTracks);
   const nights = dayDiff(start, end);
   const selected =
     choice && validDate(choice) && choice >= start && choice <= end
@@ -716,13 +716,19 @@ export function TripHeader({
           >
             {pending ? "Saving…" : problem ? "Not saved" : ""}
           </span>
-          {initial.id && <Comments trip={displayed} />}
-          {!pending && menu}
+          {initial.id && !trip.maintenance && <Comments trip={displayed} />}
+          {!pending && !trip.maintenance && menu}
         </header>
         <Gallery
           trip={displayed}
           change={(emoji, photo) => update({ emoji, photo, hasImage: !!photo })}
         />
+        {trip.maintenance && (
+          <p role="status" className="relative px-4 pt-3 text-sm text-muted">
+            Read-only while the trip database is updated. Editing, photos and
+            comments are temporarily unavailable.
+          </p>
+        )}
         {problem && (
           <p role="alert" className="my-2 text-sm text-red-800">
             {problem}{" "}

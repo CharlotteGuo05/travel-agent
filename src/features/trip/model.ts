@@ -15,6 +15,7 @@ export type Trip = TripInput & {
   destinations?: Destination[];
   owned: boolean;
   canEditTracks?: boolean;
+  maintenance?: boolean;
   gallery?: string[];
   openCount?: number;
   tracks?: TrackSummary[];

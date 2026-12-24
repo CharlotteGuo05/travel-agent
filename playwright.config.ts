@@ -12,7 +12,7 @@ export default defineConfig({
             name: "iphone-webkit",
             use: { ...devices["iPhone 15"] },
             testMatch: /\/(web-app|weather|tracks|map|mobile-qa)\.spec\.ts$/,
-            grep: /one-click Editor|installation assets|standalone launch|revoked trips|blank day|daily map|long timeline/,
+            grep: /one-click Editor|installation assets|standalone launch|revoked trips|blank day|daily map|long timeline|trip detail retries/,
           },
         ]
       : []),
