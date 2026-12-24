@@ -232,7 +232,12 @@ function Days({
             );
           })}
         </div>
-        <WeatherRows tripId={tripId} cities={cities} date={selected} />
+        <WeatherRows
+          tracks={tracks}
+          tripId={tripId}
+          cities={cities}
+          date={selected}
+        />
       </div>
       <div className="planning-rail">
         {" "}
